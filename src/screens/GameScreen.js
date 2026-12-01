@@ -77,7 +77,7 @@ export default function GameScreen({
   settings = {},
   isDarkMode = false,
 }) {
-  const { appTheme } = useTheme();
+  const { appTheme, ludoThemeId } = useTheme();
   const [gameState, setGameState] = useState(() => createInitialState(gameOptions));
   const gameStateRef = useRef(gameState);
   gameStateRef.current = gameState;
@@ -1201,7 +1201,7 @@ export default function GameScreen({
             state={displayedState}
             onSelectToken={handleSelectToken}
             boardSize={boardSize}
-            theme={settings?.ludoTheme || settings?.theme || 'classic'}
+            theme={ludoThemeId || settings?.ludoTheme || settings?.theme || 'classic'}
             isAnimating={isAnimatingRef.current || isRolling}
           />
 

@@ -118,9 +118,6 @@ export async function loadSettings() {
     const data = await AsyncStorage.getItem(SETTINGS_KEY);
     if (data) {
       const parsed = JSON.parse(data);
-      if (parsed.ludoTheme === 'ocean') {
-        parsed.ludoTheme = 'classic';
-      }
       return { ...DEFAULT_SETTINGS, ...parsed };
     }
   } catch (e) {

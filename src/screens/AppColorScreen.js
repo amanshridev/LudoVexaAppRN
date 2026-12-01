@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   StyleSheet,
   View,
@@ -12,35 +12,59 @@ import ScreenHeader from '../components/ui/ScreenHeader';
 import { useTheme } from '../context/ThemeContext';
 import SoundManager from '../utils/SoundManager';
 
+const CATEGORIES = [
+  { id: 'all', label: 'All' },
+  { id: 'vibrant', label: 'Vibrant' },
+  { id: 'royal', label: 'Royal' },
+  { id: 'stealth', label: 'Stealth' },
+];
+
 export default function AppColorScreen({ onBack }) {
   const { appTheme, appColor, setAppColor, themesList } = useTheme();
   const [selectedColorId, setSelectedColorId] = useState(appColor || 'ocean');
   const [activeTab, setActiveTab] = useState('all');
   const [saveToast, setSaveToast] = useState(null);
 
-  const categories = [
-    { id: 'all', label: 'All Styles' },
-    { id: 'vibrant', label: 'Vibrant' },
-    { id: 'royal', label: 'Royal Gold' },
-    { id: 'stealth', label: 'Stealth' },
-  ];
+  const filteredThemes = useMemo(() => {
+    return themesList.filter((item) => {
+      if (activeTab === 'all') return true;
+      return item.category === activeTab;
+    });
+  }, [themesList, activeTab]);
 
-  const filteredThemes = themesList.filter((item) => {
-    if (activeTab === 'all') return true;
-    return item.category === activeTab;
-  });
+  const activeColorObj = useMemo(
+    () => themesList.find((t) => t.id === selectedColorId) || themesList[0],
+    [themesList, selectedColorId]
+  );
+
+  // Live-preview palette based on currently selected accent
+  const preview = useMemo(
+    () => ({
+      primary: activeColorObj?.primary || appTheme.colors.primary,
+      primaryLight: activeColorObj?.primaryLight || appTheme.colors.primaryLight,
+      primaryDark: activeColorObj?.primaryDark || appTheme.colors.primaryDark,
+      onPrimary: activeColorObj?.onPrimary || '#FFFFFF',
+      background: activeColorObj?.background || appTheme.colors.background,
+      surface: activeColorObj?.surface || appTheme.colors.surface,
+      card: activeColorObj?.card || appTheme.colors.surfaceCard || appTheme.colors.surface,
+      text: activeColorObj?.text || '#FFFFFF',
+      secondaryText: activeColorObj?.secondaryText || '#CBD5E1',
+      border: activeColorObj?.border || appTheme.colors.border,
+    }),
+    [activeColorObj, appTheme]
+  );
 
   const handleSelectColorCard = (colorId) => {
     try {
       SoundManager.play('buttonTap');
-    } catch (_) { }
+    } catch (_) {}
     setSelectedColorId(colorId);
   };
 
   const handleApplyColor = async (colorIdToApply) => {
     try {
       SoundManager.play('buttonTap');
-    } catch (_) { }
+    } catch (_) {}
     const targetId = colorIdToApply || selectedColorId;
     setSelectedColorId(targetId);
     await setAppColor(targetId);
@@ -49,66 +73,100 @@ export default function AppColorScreen({ onBack }) {
     setTimeout(() => {
       setSaveToast(null);
       onBack?.();
-    }, 700);
+    }, 650);
   };
 
-  const activeColorObj = themesList.find((t) => t.id === selectedColorId) || themesList[0];
+  const isSelectedEquipped = activeColorObj?.id === appColor;
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: appTheme.colors.background }]}>
-      <StatusBar barStyle="light-content" backgroundColor={appTheme.colors.surface} />
-      <ScreenHeader title="App Accent Colors" onBack={onBack} />
+    <SafeAreaView style={[styles.container, { backgroundColor: preview.background }]}>
+      <StatusBar barStyle="light-content" backgroundColor={preview.surface} />
+      <ScreenHeader
+        title="App Accent Colors"
+        onBack={onBack}
+        overrideColors={{
+          surface: preview.surface,
+          border: preview.border,
+          text: preview.text,
+        }}
+      />
 
-      {/* Hero Showcase & Live Preview */}
-      <View style={[styles.heroCard, { backgroundColor: appTheme.colors.surface, borderColor: appTheme.colors.border }]}>
+      {/* Hero Live Preview Card */}
+      <View
+        style={[
+          styles.heroCard,
+          {
+            backgroundColor: preview.surface,
+            borderColor: preview.border,
+          },
+        ]}
+      >
         <View style={styles.heroTopRow}>
           <View style={styles.heroTextCol}>
             <View style={styles.tagRow}>
-              <View style={[styles.activeTag, { backgroundColor: activeColorObj.primary + '25', borderColor: activeColorObj.primary }]}>
-                <Text style={[styles.activeTagText, { color: activeColorObj.primaryLight || activeColorObj.primary }]}>
-                  {activeColorObj.id === appColor ? 'EQUIPPED ACCENT' : 'PREVIEWING'}
+              <View
+                style={[
+                  styles.activeTag,
+                  {
+                    backgroundColor: preview.primary + '26',
+                    borderColor: preview.primary,
+                  },
+                ]}
+              >
+                <Text style={[styles.activeTagText, { color: preview.primaryLight }]}>
+                  {isSelectedEquipped ? 'ACTIVE THEME' : 'LIVE PREVIEW'}
                 </Text>
               </View>
-              <Text style={[styles.categoryLabel, { color: appTheme.colors.secondaryText }]}>
-                Category: {activeColorObj.category?.toUpperCase()}
+              <Text style={[styles.categoryLabel, { color: preview.secondaryText }]}>
+                {activeColorObj?.category?.toUpperCase()}
               </Text>
             </View>
-            <Text style={[styles.heroTitle, { color: appTheme.colors.text }]}>
-              {activeColorObj.name}
+            <Text style={[styles.heroTitle, { color: preview.text }]} numberOfLines={1}>
+              {activeColorObj?.name}
             </Text>
           </View>
 
-          {/* Color swatch circle with glow */}
-          <View style={[styles.glowRing, { borderColor: activeColorObj.primary, backgroundColor: activeColorObj.primary + '20' }]}>
-            <View style={[styles.mainSwatch, { backgroundColor: activeColorObj.primary }]} />
+          <View
+            style={[
+              styles.glowRing,
+              {
+                borderColor: preview.primary,
+                backgroundColor: preview.primary + '22',
+              },
+            ]}
+          >
+            <View style={[styles.mainSwatch, { backgroundColor: preview.primary }]} />
           </View>
         </View>
 
-        {/* Live UI Components Demonstration */}
-        <View style={styles.demoBox}>
-          <Text style={[styles.demoTitle, { color: appTheme.colors.secondaryText }]}>
-            LIVE INTERACTION PREVIEW
-          </Text>
+        {/* Live UI Components Preview */}
+        <View style={[styles.demoBox, { backgroundColor: preview.card, borderColor: preview.border }]}>
           <View style={styles.demoRow}>
-            {/* Action button */}
-            <View style={[styles.sampleBtn, { backgroundColor: activeColorObj.primary }]}>
-              <Text style={[styles.sampleBtnText, { color: activeColorObj.onPrimary || '#FFFFFF' }]}>
-                Action Button
+            <View style={[styles.sampleBtn, { backgroundColor: preview.primary }]}>
+              <Text style={[styles.sampleBtnText, { color: preview.onPrimary }]}>
+                Play Now
               </Text>
             </View>
 
-            {/* Glowing active badge */}
-            <View style={[styles.sampleBadge, { borderColor: activeColorObj.primary, backgroundColor: activeColorObj.primary + '25' }]}>
-              <Text style={[styles.sampleBadgeText, { color: activeColorObj.primaryLight || activeColorObj.primary }]}>
-                ● Active State
+            <View
+              style={[
+                styles.sampleBadge,
+                {
+                  borderColor: preview.primary,
+                  backgroundColor: preview.primary + '22',
+                },
+              ]}
+            >
+              <View style={[styles.sampleBadgeDot, { backgroundColor: preview.primaryLight }]} />
+              <Text style={[styles.sampleBadgeText, { color: preview.primaryLight }]}>
+                Active
               </Text>
             </View>
 
-            {/* Gradient Dot Swatches */}
             <View style={styles.swatchMiniRow}>
-              <View style={[styles.swatchMini, { backgroundColor: activeColorObj.primaryLight }]} />
-              <View style={[styles.swatchMini, { backgroundColor: activeColorObj.primary }]} />
-              <View style={[styles.swatchMini, { backgroundColor: activeColorObj.primaryDark }]} />
+              <View style={[styles.swatchMini, { backgroundColor: preview.primaryLight }]} />
+              <View style={[styles.swatchMini, { backgroundColor: preview.primary }]} />
+              <View style={[styles.swatchMini, { backgroundColor: preview.primaryDark }]} />
             </View>
           </View>
         </View>
@@ -116,40 +174,53 @@ export default function AppColorScreen({ onBack }) {
 
       {/* Save Toast Banner */}
       {saveToast && (
-        <View style={[styles.toastContainer, { backgroundColor: appTheme.colors.primary }]}>
-          <Text style={styles.toastText}>{saveToast}</Text>
+        <View style={[styles.toastContainer, { backgroundColor: preview.primary }]}>
+          <Text style={[styles.toastText, { color: preview.onPrimary }]}>{saveToast}</Text>
         </View>
       )}
 
-      {/* Category Tabs */}
-      <View style={[styles.tabsContainer, { backgroundColor: appTheme.colors.surface, borderColor: appTheme.colors.border }]}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabsScroll}>
-          {categories.map((cat) => {
-            const isActive = activeTab === cat.id;
-            return (
-              <TouchableOpacity
-                key={cat.id}
-                activeOpacity={0.8}
-                onPress={() => {
-                  try {
-                    SoundManager.play('buttonTap');
-                  } catch (_) { }
-                  setActiveTab(cat.id);
-                }}
+      {/* Segmented Category Tabs Bar */}
+      <View
+        style={[
+          styles.tabsContainer,
+          {
+            backgroundColor: preview.surface,
+            borderColor: preview.border,
+          },
+        ]}
+      >
+        {CATEGORIES.map((cat) => {
+          const isActive = activeTab === cat.id;
+          return (
+            <TouchableOpacity
+              key={cat.id}
+              activeOpacity={0.8}
+              onPress={() => {
+                try {
+                  SoundManager.play('buttonTap');
+                } catch (_) {}
+                setActiveTab(cat.id);
+              }}
+              style={[
+                styles.tabBtn,
+                isActive && [styles.activeTabBtn, { backgroundColor: preview.primary }],
+              ]}
+            >
+              <Text
                 style={[
-                  styles.tabBtn,
-                  isActive && [styles.activeTabBtn, { backgroundColor: appTheme.colors.primary }],
+                  styles.tabBtnText,
+                  { color: isActive ? preview.onPrimary : preview.secondaryText },
+                  isActive && styles.activeTabBtnText,
                 ]}
               >
-                <Text style={[styles.tabBtnText, isActive && styles.activeTabBtnText]}>
-                  {cat.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
+                {cat.label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
       </View>
 
+      {/* Color Cards Grid */}
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
@@ -159,87 +230,132 @@ export default function AppColorScreen({ onBack }) {
           {filteredThemes.map((item) => {
             const isSelected = item.id === selectedColorId;
             const isAppliedInContext = item.id === appColor;
+            const itemOnPrimary = item.onPrimary || '#FFFFFF';
 
             return (
               <TouchableOpacity
                 key={item.id}
-                activeOpacity={0.8}
+                activeOpacity={0.85}
                 onPress={() => handleSelectColorCard(item.id)}
                 style={[
                   styles.colorCard,
-                  { backgroundColor: appTheme.colors.surface },
-                  isSelected && [styles.selectedCard, { borderColor: item.primary, backgroundColor: appTheme.colors.surface }],
+                  {
+                    backgroundColor: item.surface,
+                    borderColor: isSelected ? item.primary : 'rgba(255, 255, 255, 0.1)',
+                  },
+                  isSelected && [styles.selectedCard, { shadowColor: item.primary }],
                 ]}
               >
-                {/* Active Indicator Badge */}
-                {isAppliedInContext && (
-                  <View style={[styles.activePillBadge, { backgroundColor: item.primary }]}>
-                    <Text style={[styles.activePillBadgeText, { color: item.onPrimary || '#FFFFFF' }]}>IN USE</Text>
-                  </View>
-                )}
-
-                {/* Color Swatch Circle */}
-                <View style={[styles.circleOuter, { borderColor: item.primary, backgroundColor: item.primary + '18' }]}>
-                  <View style={[styles.colorCircle, { backgroundColor: item.primary }]} />
+                {/* Mini Theme Bar Header Preview */}
+                <View style={[styles.cardTopStrip, { backgroundColor: item.background }]}>
+                  <View style={[styles.cardStripAccent, { backgroundColor: item.primary }]} />
+                  {isAppliedInContext && (
+                    <View style={[styles.activePillBadge, { backgroundColor: item.primary }]}>
+                      <Text style={[styles.activePillBadgeText, { color: itemOnPrimary }]}>
+                        IN USE
+                      </Text>
+                    </View>
+                  )}
                 </View>
 
-                {/* Name */}
-                <Text style={styles.colorName} numberOfLines={1}>{item.name}</Text>
-
-                {/* Sub-dots for shades */}
-                <View style={styles.shadeRow}>
-                  <View style={[styles.shadeDot, { backgroundColor: item.primaryLight }]} />
-                  <View style={[styles.shadeDot, { backgroundColor: item.primary }]} />
-                  <View style={[styles.shadeDot, { backgroundColor: item.primaryDark }]} />
-                </View>
-
-                {/* Selection / Apply Pill */}
-                <TouchableOpacity
-                  activeOpacity={0.8}
-                  onPress={() => handleApplyColor(item.id)}
-                  style={[
-                    styles.selectPill,
-                    isAppliedInContext
-                      ? { backgroundColor: item.primary }
-                      : isSelected
-                        ? { backgroundColor: item.primary + '30', borderWidth: 1, borderColor: item.primary }
-                        : { backgroundColor: 'rgba(255,255,255,0.06)' },
-                  ]}
-                >
-                  <Text
+                <View style={styles.cardBody}>
+                  {/* Color Swatch Circle */}
+                  <View
                     style={[
-                      styles.selectPillText,
-                      isAppliedInContext
-                        ? { color: item.onPrimary || '#FFFFFF', fontWeight: '900' }
-                        : isSelected
-                          ? { color: item.primaryLight || item.primary, fontWeight: '800' }
-                          : {},
+                      styles.circleOuter,
+                      {
+                        borderColor: item.primary,
+                        backgroundColor: item.primary + '20',
+                      },
                     ]}
                   >
-                    {isAppliedInContext ? '✓ Active' : isSelected ? 'Apply Accent' : 'Select'}
+                    <View style={[styles.colorCircle, { backgroundColor: item.primary }]} />
+                  </View>
+
+                  {/* Name */}
+                  <Text style={[styles.colorName, { color: item.text || '#FFFFFF' }]} numberOfLines={1}>
+                    {item.name}
                   </Text>
-                </TouchableOpacity>
+
+                  {/* Shade Dots */}
+                  <View style={styles.shadeRow}>
+                    <View style={[styles.shadeDot, { backgroundColor: item.primaryLight }]} />
+                    <View style={[styles.shadeDot, { backgroundColor: item.primary }]} />
+                    <View style={[styles.shadeDot, { backgroundColor: item.primaryDark }]} />
+                  </View>
+
+                  {/* Selection / Apply Button */}
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    onPress={() => handleApplyColor(item.id)}
+                    style={[
+                      styles.selectPill,
+                      isAppliedInContext
+                        ? { backgroundColor: item.primary }
+                        : isSelected
+                          ? {
+                              backgroundColor: item.primary + '28',
+                              borderWidth: 1,
+                              borderColor: item.primary,
+                            }
+                          : { backgroundColor: item.card || 'rgba(255,255,255,0.08)' },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.selectPillText,
+                        isAppliedInContext
+                          ? { color: itemOnPrimary, fontWeight: '900' }
+                          : isSelected
+                            ? { color: item.primaryLight || item.primary, fontWeight: '800' }
+                            : { color: item.secondaryText || '#CBD5E1' },
+                      ]}
+                    >
+                      {isAppliedInContext ? '✓ Active' : isSelected ? 'Apply Now' : 'Preview'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
               </TouchableOpacity>
             );
           })}
         </View>
       </ScrollView>
 
-      {/* Sticky Bottom Save / Apply Bar */}
-      <View style={[styles.bottomSaveBar, { backgroundColor: appTheme.colors.surface, borderColor: appTheme.colors.border }]}>
+      {/* Sticky Bottom Apply Bar */}
+      <View
+        style={[
+          styles.bottomSaveBar,
+          {
+            backgroundColor: preview.surface,
+            borderTopColor: preview.border,
+          },
+        ]}
+      >
         <View style={styles.bottomBarTextCol}>
-          <Text style={[styles.bottomSelectedLabel, { color: appTheme.colors.secondaryText }]}>SELECTED ACCENT</Text>
-          <Text style={[styles.bottomSelectedValue, { color: appTheme.colors.text }]}>
-            ● {activeColorObj.name}
+          <Text style={[styles.bottomSelectedLabel, { color: preview.secondaryText }]}>
+            {isSelectedEquipped ? 'ACTIVE ACCENT' : 'SELECTED ACCENT'}
           </Text>
+          <View style={styles.bottomSelectedRow}>
+            <View style={[styles.bottomSwatchDot, { backgroundColor: preview.primary }]} />
+            <Text style={[styles.bottomSelectedValue, { color: preview.text }]} numberOfLines={1}>
+              {activeColorObj?.name}
+            </Text>
+          </View>
         </View>
+
         <TouchableOpacity
           activeOpacity={0.85}
           onPress={() => handleApplyColor(selectedColorId)}
-          style={[styles.saveApplyBtn, { backgroundColor: activeColorObj.primary }]}
+          style={[
+            styles.saveApplyBtn,
+            {
+              backgroundColor: preview.primary,
+              shadowColor: preview.primary,
+            },
+          ]}
         >
-          <Text style={[styles.saveApplyBtnText, { color: activeColorObj.onPrimary || '#FFFFFF' }]}>
-            Apply Accent Color
+          <Text style={[styles.saveApplyBtnText, { color: preview.onPrimary }]}>
+            {isSelectedEquipped ? '✓ Equipped' : 'Apply Color'}
           </Text>
         </TouchableOpacity>
       </View>
@@ -288,34 +404,30 @@ const styles = StyleSheet.create({
   categoryLabel: {
     fontSize: 10.5,
     fontWeight: '700',
+    letterSpacing: 0.4,
   },
   heroTitle: {
     fontSize: 18,
     fontWeight: '800',
   },
   glowRing: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
     borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
   mainSwatch: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
   },
   demoBox: {
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.08)',
-    paddingTop: 10,
-  },
-  demoTitle: {
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.8,
-    marginBottom: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
   },
   demoRow: {
     flexDirection: 'row',
@@ -330,21 +442,29 @@ const styles = StyleSheet.create({
   },
   sampleBtnText: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '900',
   },
   sampleBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 14,
     borderWidth: 1,
   },
+  sampleBadgeDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+  },
   sampleBadgeText: {
-    fontSize: 11,
+    fontSize: 11.5,
     fontWeight: '800',
   },
   swatchMiniRow: {
     flexDirection: 'row',
-    gap: 4,
+    gap: 5,
   },
   swatchMini: {
     width: 12,
@@ -360,25 +480,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   toastText: {
-    color: '#FFFFFF',
     fontSize: 12.5,
-    fontWeight: '800',
+    fontWeight: '900',
   },
   tabsContainer: {
-    borderBottomWidth: 1,
-    paddingVertical: 8,
-    marginTop: 4,
-  },
-  tabsScroll: {
-    paddingHorizontal: 16,
-    gap: 8,
     flexDirection: 'row',
+    marginHorizontal: 16,
+    marginTop: 10,
+    marginBottom: 4,
+    borderRadius: 14,
+    padding: 4,
+    borderWidth: 1,
   },
   tabBtn: {
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 14,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    flex: 1,
+    paddingVertical: 8,
+    alignItems: 'center',
+    borderRadius: 10,
   },
   activeTabBtn: {
     shadowColor: '#000',
@@ -390,17 +508,16 @@ const styles = StyleSheet.create({
   tabBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#94A3B8',
   },
   activeTabBtnText: {
-    color: '#FFFFFF',
-    fontWeight: '800',
+    fontWeight: '900',
   },
   scroll: {
     flex: 1,
   },
   scrollContent: {
-    padding: 16,
+    paddingHorizontal: 16,
+    paddingTop: 10,
     paddingBottom: 24,
   },
   grid: {
@@ -413,32 +530,43 @@ const styles = StyleSheet.create({
     width: '48%',
     borderRadius: 18,
     borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    padding: 12,
-    alignItems: 'center',
-    gap: 6,
-    position: 'relative',
+    overflow: 'hidden',
   },
   selectedCard: {
-    shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.35,
-    shadowRadius: 6,
-    elevation: 4,
+    shadowRadius: 8,
+    elevation: 6,
+  },
+  cardTopStrip: {
+    height: 26,
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 10,
+  },
+  cardStripAccent: {
+    width: 28,
+    height: 5,
+    borderRadius: 3,
   },
   activePillBadge: {
-    position: 'absolute',
-    top: 8,
-    right: 8,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6,
-    zIndex: 2,
   },
   activePillBadgeText: {
-    fontSize: 9,
+    fontSize: 8.5,
     fontWeight: '900',
     letterSpacing: 0.4,
+  },
+  cardBody: {
+    paddingHorizontal: 12,
+    paddingTop: 10,
+    paddingBottom: 12,
+    alignItems: 'center',
+    gap: 6,
   },
   circleOuter: {
     width: 44,
@@ -448,7 +576,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: 3,
-    marginTop: 4,
   },
   colorCircle: {
     width: '100%',
@@ -456,14 +583,13 @@ const styles = StyleSheet.create({
     borderRadius: 18,
   },
   colorName: {
-    color: '#FFFFFF',
-    fontSize: 13,
+    fontSize: 13.5,
     fontWeight: '800',
     textAlign: 'center',
   },
   shadeRow: {
     flexDirection: 'row',
-    gap: 5,
+    gap: 6,
     marginVertical: 2,
   },
   shadeDot: {
@@ -473,14 +599,13 @@ const styles = StyleSheet.create({
   },
   selectPill: {
     width: '100%',
-    paddingVertical: 7,
+    paddingVertical: 8,
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 4,
+    marginTop: 2,
   },
   selectPillText: {
-    color: '#94A3B8',
     fontSize: 11.5,
     fontWeight: '700',
   },
@@ -499,17 +624,32 @@ const styles = StyleSheet.create({
   bottomSelectedLabel: {
     fontSize: 10,
     fontWeight: '800',
-    letterSpacing: 1,
+    letterSpacing: 0.9,
+  },
+  bottomSelectedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 3,
+  },
+  bottomSwatchDot: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
   },
   bottomSelectedValue: {
-    fontSize: 14,
+    fontSize: 14.5,
     fontWeight: '800',
-    marginTop: 2,
+    flex: 1,
   },
   saveApplyBtn: {
-    paddingHorizontal: 18,
+    paddingHorizontal: 20,
     paddingVertical: 11,
     borderRadius: 12,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.3,
+    shadowRadius: 6,
+    elevation: 4,
   },
   saveApplyBtnText: {
     fontSize: 13.5,

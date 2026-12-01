@@ -11,16 +11,20 @@ export default function ScreenHeader({
   rightAction,
   rightIcon,
   onRightPress,
+  overrideColors,
 }) {
   const { appTheme } = useTheme();
+  const headerBg = overrideColors?.surface || appTheme.colors.surface;
+  const headerBorder = overrideColors?.border || appTheme.colors.border;
+  const headerText = overrideColors?.text || appTheme.colors.text;
 
   return (
     <View
       style={[
         styles.header,
         {
-          backgroundColor: appTheme.colors.surface,
-          borderBottomColor: appTheme.colors.border,
+          backgroundColor: headerBg,
+          borderBottomColor: headerBorder,
         },
       ]}
     >
@@ -32,12 +36,12 @@ export default function ScreenHeader({
             style={styles.backButton}
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           >
-            <BackArrowIcon size={24} color={appTheme.colors.text} />
+            <BackArrowIcon size={24} color={headerText} />
           </TouchableOpacity>
         ) : (
           <View style={styles.placeholder} />
         )}
-        <Text style={[styles.title, { color: appTheme.colors.text }]} numberOfLines={1}>
+        <Text style={[styles.title, { color: headerText }]} numberOfLines={1}>
           {title}
         </Text>
       </View>

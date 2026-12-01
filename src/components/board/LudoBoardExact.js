@@ -186,12 +186,35 @@ export const THEME_PALETTES = {
   },
 };
 
+const THEME_STYLE_OVERRIDES = {
+  classic: { frameBorder: '#C8A96E', cellBorder: '#BFA77A', starColor: '#8B6914', boardRadius: 12 },
+  wood: { frameBorder: '#795548', cellBorder: '#BCAAA4', starColor: '#6D4C41', boardRadius: 8 },
+  vintage: { frameBorder: '#A16207', cellBorder: '#D4C4A8', starColor: '#854D0E', boardRadius: 8 },
+  ocean: { frameBorder: '#0284C7', cellBorder: '#7DD3FC', starColor: '#0369A1', boardRadius: 16 },
+  arctic: { frameBorder: '#38BDF8', cellBorder: '#BAE6FD', starColor: '#0284C7', boardRadius: 16 },
+  neon: { frameBorder: '#00FFCC', cellBorder: 'rgba(0, 255, 204, 0.25)', starColor: '#00FFCC', boardRadius: 18 },
+  cyber_matrix: { frameBorder: '#00F0FF', cellBorder: 'rgba(0, 240, 255, 0.24)', starColor: '#00FF66', boardRadius: 18 },
+  cyberpunk: { frameBorder: '#22D3EE', cellBorder: 'rgba(34, 211, 238, 0.24)', starColor: '#FACC15', boardRadius: 18 },
+  aurora_borealis: { frameBorder: '#00FFB2', cellBorder: 'rgba(0, 255, 178, 0.22)', starColor: '#FFE600', boardRadius: 18 },
+  gold: { frameBorder: '#D4AF37', cellBorder: 'rgba(212, 175, 55, 0.28)', starColor: '#FACC15', boardRadius: 14 },
+  royal_gold: { frameBorder: '#EAB308', cellBorder: 'rgba(234, 179, 8, 0.28)', starColor: '#FDE047', boardRadius: 14 },
+  galaxy: { frameBorder: '#818CF8', cellBorder: 'rgba(129, 140, 248, 0.24)', starColor: '#F59E0B', boardRadius: 16 },
+  nebula: { frameBorder: '#E879F9', cellBorder: 'rgba(232, 121, 249, 0.24)', starColor: '#FACC15', boardRadius: 16 },
+  pastel: { frameBorder: '#C084FC', cellBorder: '#E9D5FF', starColor: '#9333EA', boardRadius: 18 },
+  sakura: { frameBorder: '#F472B6', cellBorder: '#FBCFE8', starColor: '#DB2777', boardRadius: 18 },
+  dragon: { frameBorder: '#EF4444', cellBorder: 'rgba(239, 68, 68, 0.26)', starColor: '#FBBF24', boardRadius: 12 },
+  magma_volcano: { frameBorder: '#FF3300', cellBorder: 'rgba(255, 51, 0, 0.26)', starColor: '#F59E0B', boardRadius: 12 },
+};
+
 export function getThemePalette(themeId) {
-  if (THEME_PALETTES[themeId]) return THEME_PALETTES[themeId];
   const found = (LUDO_THEMES_LIST || []).find((t) => t.id === themeId);
-  if (found && found.colors && found.colors.length >= 4) {
+  const isDark = Boolean(found?.dark);
+  const styleOverride = THEME_STYLE_OVERRIDES[themeId] || {};
+
+  let basePalette = THEME_PALETTES[themeId];
+  if (!basePalette && found && found.colors && found.colors.length >= 4) {
     const [cGreen, cYellow, cBlue, cRed] = found.colors;
-    return {
+    basePalette = {
       boardBg: found.boardBg || '#FFFFFF',
       green: { base: cGreen, dark: cGreen, path: cGreen, token: cGreen, goldRing: '#F59E0B' },
       yellow: { base: cYellow, dark: cYellow, path: cYellow, token: cYellow, goldRing: '#3B82F6' },
@@ -199,7 +222,22 @@ export function getThemePalette(themeId) {
       red: { base: cRed, dark: cRed, path: cRed, token: cRed, goldRing: '#10B981' },
     };
   }
-  return THEME_PALETTES.ocean || THEME_PALETTES.classic;
+  if (!basePalette) {
+    basePalette = THEME_PALETTES.classic;
+  }
+
+  return {
+    ...basePalette,
+    isDark,
+    frameBorder: styleOverride.frameBorder || (isDark ? basePalette.yellow.base : '#C8A96E'),
+    cellBorder: styleOverride.cellBorder || (isDark ? 'rgba(255, 255, 255, 0.16)' : '#94A3B8'),
+    starColor: styleOverride.starColor || (isDark ? '#FACC15' : '#334155'),
+    slotBg: isDark ? '#111827' : '#FFFFFF',
+    courtyardBorder: isDark ? 'rgba(255, 255, 255, 0.14)' : 'rgba(0, 0, 0, 0.08)',
+    centerBg: isDark ? '#0B1120' : '#1E1815',
+    centerRing: styleOverride.frameBorder || '#D4AF37',
+    boardRadius: styleOverride.boardRadius || 14,
+  };
 }
 
 export const EXACT_COLORS = THEME_PALETTES.ocean || THEME_PALETTES.classic;
@@ -285,26 +323,27 @@ const HomeBaseBox = React.memo(function HomeBaseBox({
   isActive = false,
   onSelectToken,
   tokensDisabled = false,
+  previewMode = false,
 }) {
   const col = palette[player] || palette.red;
   const boxSize = cellSize * 6;
   const whiteBoxSize = boxSize * 0.78;
   const isBottomPlayer = player === 'red' || player === 'blue';
 
-  const opacityAnim = React.useRef(new Animated.Value(isActive ? 1 : 0.5)).current;
+  const opacityAnim = React.useRef(new Animated.Value(previewMode || isActive ? 1 : 0.5)).current;
   const pulseAnim = React.useRef(new Animated.Value(0.35)).current;
 
   React.useEffect(() => {
     Animated.timing(opacityAnim, {
-      toValue: isActive ? 1 : 0.5,
+      toValue: previewMode || isActive ? 1 : 0.5,
       duration: 250,
       useNativeDriver: true,
     }).start();
-  }, [isActive, opacityAnim]);
+  }, [isActive, previewMode, opacityAnim]);
 
   React.useEffect(() => {
     let anim;
-    if (isActive) {
+    if (isActive && !previewMode) {
       anim = Animated.loop(
         Animated.sequence([
           Animated.timing(pulseAnim, {
@@ -326,7 +365,7 @@ const HomeBaseBox = React.memo(function HomeBaseBox({
       pulseAnim.setValue(0);
     }
     return () => anim?.stop();
-  }, [isActive, pulseAnim]);
+  }, [isActive, previewMode, pulseAnim]);
 
   const baseLabel = (
     <Text
@@ -359,7 +398,7 @@ const HomeBaseBox = React.memo(function HomeBaseBox({
       ]}
     >
       {/* Active glowing border with slow pulse */}
-      {isActive && (
+      {isActive && !previewMode && (
         <Animated.View
           pointerEvents="none"
           style={[
@@ -372,7 +411,7 @@ const HomeBaseBox = React.memo(function HomeBaseBox({
         />
       )}
 
-      {!isBottomPlayer && baseLabel}
+      {!isBottomPlayer && !!label && baseLabel}
 
       <View
         style={[
@@ -381,6 +420,7 @@ const HomeBaseBox = React.memo(function HomeBaseBox({
             width: whiteBoxSize,
             height: whiteBoxSize,
             backgroundColor: palette.boardBg || '#FFFFFF',
+            borderColor: palette.courtyardBorder || 'rgba(0, 0, 0, 0.08)',
           },
         ]}
       >
@@ -400,6 +440,7 @@ const HomeBaseBox = React.memo(function HomeBaseBox({
                     width: slotSize,
                     height: slotSize,
                     borderRadius: slotSize / 2,
+                    backgroundColor: palette.slotBg || '#FFFFFF',
                     borderColor: isMovable ? '#FACC15' : col.base,
                   },
                   isMovable && styles.baseSlotMovableGlow,
@@ -434,7 +475,7 @@ const HomeBaseBox = React.memo(function HomeBaseBox({
           })}
         </View>
       </View>
-      {isBottomPlayer && baseLabel}
+      {isBottomPlayer && !!label && baseLabel}
     </Animated.View>
   );
 });
@@ -445,11 +486,12 @@ function LudoBoardExact({
   boardSize = 350,
   theme = 'classic',
   isAnimating = false,
+  previewMode = false,
 }) {
   const BOARD_BORDER = 4;
   const cellSize = boardSize > 0 ? (boardSize - BOARD_BORDER * 2) / 15 : 0;
-  const palette = getThemePalette(theme);
-  const tokensDisabled = isAnimating || state.status !== 'WAITING_SELECT';
+  const palette = React.useMemo(() => getThemePalette(theme), [theme]);
+  const tokensDisabled = previewMode || isAnimating || state.status !== 'WAITING_SELECT';
 
   const tokensByCell = React.useMemo(() => {
     const map = {};
@@ -489,7 +531,7 @@ function LudoBoardExact({
         if (r >= 6 && r <= 8 && c >= 6 && c <= 8) continue;
 
         let bgColor = palette.boardBg || '#FFFFFF';
-        let borderColor = '#64748B';
+        let borderColor = palette.cellBorder || '#64748B';
         let content = null;
 
         if (c === 7 && r >= 9 && r <= 13) {
@@ -520,32 +562,43 @@ function LudoBoardExact({
         if (SAFE_CELL_KEYS.has(cellKey)) {
           content = (
             <View style={styles.starBadgeContainer}>
-              <Text style={styles.starOutlineIcon}>☆</Text>
+              <Text
+                style={[
+                  styles.starOutlineIcon,
+                  {
+                    color: palette.starColor || '#334155',
+                    fontSize: Math.max(10, Math.round(cellSize * 0.72)),
+                  },
+                ]}
+              >
+                ☆
+              </Text>
             </View>
           );
         }
 
+        const arrowSize = Math.max(10, Math.round(cellSize * 0.72));
         if (r === 14 && c === 7) {
           content = (
-            <Text style={[styles.entryArrowText, { color: palette.red.path, bottom: 1 }]}>
+            <Text style={[styles.entryArrowText, { color: palette.red.path, fontSize: arrowSize, bottom: 1 }]}>
               ↑
             </Text>
           );
         } else if (r === 7 && c === 0) {
           content = (
-            <Text style={[styles.entryArrowText, { color: palette.green.path }]}>
+            <Text style={[styles.entryArrowText, { color: palette.green.path, fontSize: arrowSize }]}>
               →
             </Text>
           );
         } else if (r === 0 && c === 7) {
           content = (
-            <Text style={[styles.entryArrowText, { color: palette.yellow.path }]}>
+            <Text style={[styles.entryArrowText, { color: palette.yellow.path, fontSize: arrowSize }]}>
               ↓
             </Text>
           );
         } else if (r === 7 && c === 14) {
           content = (
-            <Text style={[styles.entryArrowText, { color: palette.blue.path }]}>
+            <Text style={[styles.entryArrowText, { color: palette.blue.path, fontSize: arrowSize }]}>
               ←
             </Text>
           );
@@ -697,6 +750,7 @@ function LudoBoardExact({
 
   return (
     <View
+      pointerEvents={previewMode ? 'none' : 'auto'}
       style={[
         styles.boardWrapper,
         {
@@ -713,6 +767,8 @@ function LudoBoardExact({
             width: boardSize,
             height: boardSize,
             backgroundColor: palette.boardBg || '#FFFFFF',
+            borderColor: palette.frameBorder || '#C8A96E',
+            borderRadius: palette.boardRadius || 14,
           },
         ]}
       >
@@ -722,7 +778,7 @@ function LudoBoardExact({
           player="green"
           top={0}
           left={0}
-          label={getBaseLabel('green')}
+          label={previewMode ? '' : getBaseLabel('green')}
           palette={palette}
           cellSize={cellSize}
           tokensInBase={greenTokensInBase}
@@ -730,12 +786,13 @@ function LudoBoardExact({
           isActive={state.currentTurn === 'green'}
           onSelectToken={onSelectToken}
           tokensDisabled={tokensDisabled}
+          previewMode={previewMode}
         />
         <HomeBaseBox
           player="yellow"
           top={0}
           left={cellSize * 9}
-          label={getBaseLabel('yellow')}
+          label={previewMode ? '' : getBaseLabel('yellow')}
           palette={palette}
           cellSize={cellSize}
           tokensInBase={yellowTokensInBase}
@@ -743,12 +800,13 @@ function LudoBoardExact({
           isActive={state.currentTurn === 'yellow'}
           onSelectToken={onSelectToken}
           tokensDisabled={tokensDisabled}
+          previewMode={previewMode}
         />
         <HomeBaseBox
           player="blue"
           top={cellSize * 9}
           left={cellSize * 9}
-          label={getBaseLabel('blue')}
+          label={previewMode ? '' : getBaseLabel('blue')}
           palette={palette}
           cellSize={cellSize}
           tokensInBase={blueTokensInBase}
@@ -756,12 +814,13 @@ function LudoBoardExact({
           isActive={state.currentTurn === 'blue'}
           onSelectToken={onSelectToken}
           tokensDisabled={tokensDisabled}
+          previewMode={previewMode}
         />
         <HomeBaseBox
           player="red"
           top={cellSize * 9}
           left={0}
-          label={getBaseLabel('red')}
+          label={previewMode ? '' : getBaseLabel('red')}
           palette={palette}
           cellSize={cellSize}
           tokensInBase={redTokensInBase}
@@ -769,6 +828,7 @@ function LudoBoardExact({
           isActive={state.currentTurn === 'red'}
           onSelectToken={onSelectToken}
           tokensDisabled={tokensDisabled}
+          previewMode={previewMode}
         />
 
         <View
@@ -782,7 +842,7 @@ function LudoBoardExact({
             },
           ]}
         >
-          <CenterHome3D size={centerSize} theme={theme} />
+          <CenterHome3D size={centerSize} theme={theme} palette={palette} />
         </View>
       </View>
 

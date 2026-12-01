@@ -425,55 +425,7 @@ export default function SettingsScreen({ onNavigate, onBack }) {
         {/* ============================================================== */}
         {/* 1. AUDIO & HAPTICS */}
         {/* ============================================================== */}
-        <View style={styles.section}>
-          <Text style={styles.sectionHeader}>SOUND & VIBRATION</Text>
 
-          <View style={[styles.card, { backgroundColor: cardBg }]}>
-            {/* Sound FX */}
-            <View style={styles.row}>
-              <View style={[styles.iconBox, styles.soundIconBg]}>
-                {isSoundOn ? (
-                  <SoundIcon size={18} color="#38BDF8" />
-                ) : (
-                  <MuteIcon size={18} color="#64748B" />
-                )}
-              </View>
-              <View style={styles.rowContent}>
-                <Text style={[styles.rowTitle, { color: textColor }]}>Sound Effects</Text>
-                <Text style={[styles.rowSubtitle, { color: subtextColor }]}>
-                  Dice roll, movements & captures
-                </Text>
-              </View>
-              <Switch
-                value={isSoundOn}
-                onValueChange={handleToggleSound}
-                trackColor={{ false: '#1E293B', true: primaryColor }}
-                thumbColor="#FFFFFF"
-              />
-            </View>
-
-            <View style={[styles.divider, { backgroundColor: dividerColor }]} />
-
-            {/* Haptics */}
-            <View style={styles.row}>
-              <View style={[styles.iconBox, styles.vibrateIconBg]}>
-                <VibrationIcon size={18} color="#C084FC" />
-              </View>
-              <View style={styles.rowContent}>
-                <Text style={[styles.rowTitle, { color: textColor }]}>Vibration Feedback</Text>
-                <Text style={[styles.rowSubtitle, { color: subtextColor }]}>
-                  Haptic taps on moves & turns
-                </Text>
-              </View>
-              <Switch
-                value={isHapticsOn}
-                onValueChange={handleToggleHaptics}
-                trackColor={{ false: '#1E293B', true: primaryColor }}
-                thumbColor="#FFFFFF"
-              />
-            </View>
-          </View>
-        </View>
 
         {/* ============================================================== */}
         {/* 2. GAMEPLAY & BOT SETTINGS */}
@@ -532,7 +484,7 @@ export default function SettingsScreen({ onNavigate, onBack }) {
             <View style={[styles.divider, { backgroundColor: dividerColor }]} />
 
             {/* App Accent Color */}
-            <TouchableOpacity
+            {/* <TouchableOpacity
               activeOpacity={0.65}
               style={styles.navRow}
               onPress={() => {
@@ -565,10 +517,58 @@ export default function SettingsScreen({ onNavigate, onBack }) {
                 />
                 <ChevronRightIcon size={16} color={subtextColor} />
               </View>
-            </TouchableOpacity>
+            </TouchableOpacity> */}
           </View>
         </View>
+        <View style={styles.section}>
+          <Text style={styles.sectionHeader}>SOUND & VIBRATION</Text>
 
+          <View style={[styles.card, { backgroundColor: cardBg }]}>
+            {/* Sound FX */}
+            <View style={styles.row}>
+              <View style={[styles.iconBox, styles.soundIconBg]}>
+                {isSoundOn ? (
+                  <SoundIcon size={18} color="#38BDF8" />
+                ) : (
+                  <MuteIcon size={18} color="#64748B" />
+                )}
+              </View>
+              <View style={styles.rowContent}>
+                <Text style={[styles.rowTitle, { color: textColor }]}>Sound Effects</Text>
+                <Text style={[styles.rowSubtitle, { color: subtextColor }]}>
+                  Dice roll, movements & captures
+                </Text>
+              </View>
+              <Switch
+                value={isSoundOn}
+                onValueChange={handleToggleSound}
+                trackColor={{ false: '#1E293B', true: primaryColor }}
+                thumbColor="#FFFFFF"
+              />
+            </View>
+
+            <View style={[styles.divider, { backgroundColor: dividerColor }]} />
+
+            {/* Haptics */}
+            <View style={styles.row}>
+              <View style={[styles.iconBox, styles.vibrateIconBg]}>
+                <VibrationIcon size={18} color="#C084FC" />
+              </View>
+              <View style={styles.rowContent}>
+                <Text style={[styles.rowTitle, { color: textColor }]}>Vibration Feedback</Text>
+                <Text style={[styles.rowSubtitle, { color: subtextColor }]}>
+                  Haptic taps on moves & turns
+                </Text>
+              </View>
+              <Switch
+                value={isHapticsOn}
+                onValueChange={handleToggleHaptics}
+                trackColor={{ false: '#1E293B', true: primaryColor }}
+                thumbColor="#FFFFFF"
+              />
+            </View>
+          </View>
+        </View>
         {/* ============================================================== */}
         {/* 4. PRIVACY & MORE */}
         {/* ============================================================== */}
@@ -577,22 +577,7 @@ export default function SettingsScreen({ onNavigate, onBack }) {
 
           <View style={[styles.card, { backgroundColor: cardBg }]}>
             {/* Privacy */}
-            <TouchableOpacity
-              activeOpacity={0.65}
-              style={styles.navRow}
-              onPress={() => onNavigate?.('privacySettings')}
-            >
-              <View style={[styles.iconBox, styles.privacyIconBg]}>
-                <ShieldLockIcon size={18} color="#818CF8" />
-              </View>
-              <View style={styles.rowContent}>
-                <Text style={[styles.rowTitle, { color: textColor }]}>Privacy Policy</Text>
-                <Text style={[styles.rowSubtitle, { color: subtextColor }]}>
-                  Data usage and permissions
-                </Text>
-              </View>
-              <ChevronRightIcon size={16} color={subtextColor} />
-            </TouchableOpacity>
+
 
             <View style={[styles.divider, { backgroundColor: dividerColor }]} />
 
@@ -637,94 +622,26 @@ export default function SettingsScreen({ onNavigate, onBack }) {
             <View style={[styles.divider, { backgroundColor: dividerColor }]} />
 
             {/* App Updates */}
+
             <TouchableOpacity
               activeOpacity={0.65}
               style={styles.navRow}
-              onPress={() => {
-                try {
-                  SoundManager.play('buttonTap');
-                } catch (_) { }
-                checkAppUpdate(true);
-              }}
+              onPress={() => onNavigate?.('privacySettings')}
             >
-              <View style={[styles.iconBox, styles.updateIconBg]}>
-                <AppUpdateIcon size={18} color="#2DD4BF" />
+              <View style={[styles.iconBox, styles.privacyIconBg]}>
+                <ShieldLockIcon size={18} color="#818CF8" />
               </View>
               <View style={styles.rowContent}>
-                <Text style={[styles.rowTitle, { color: textColor }]}>Check for Updates</Text>
+                <Text style={[styles.rowTitle, { color: textColor }]}>Privacy Policy</Text>
                 <Text style={[styles.rowSubtitle, { color: subtextColor }]}>
-                  Version {APP_VERSION}
+                  Data usage and permissions
                 </Text>
               </View>
-              <View style={styles.navRight}>
-                <View style={styles.badge}>
-                  <Text style={styles.badgeText}>v{APP_VERSION}</Text>
-                </View>
-                <ChevronRightIcon size={16} color={subtextColor} />
-              </View>
+              <ChevronRightIcon size={16} color={subtextColor} />
             </TouchableOpacity>
-
-            <View style={[styles.divider, { backgroundColor: dividerColor }]} />
 
             {/* Watch Video for Free Reward */}
-            <TouchableOpacity
-              activeOpacity={0.65}
-              style={styles.navRow}
-              onPress={() => {
-                try {
-                  SoundManager.play('buttonTap');
-                } catch (_) { }
 
-                const rewardCoins = 250;
-                AdService.showRewardedAd(
-                  async (_reward) => {
-                    try {
-                      const user = await loadUserProfile();
-                      const currentCoins = user?.coins || 0;
-                      const newCoins = currentCoins + rewardCoins;
-                      await saveUserProfile({ ...user, coins: newCoins });
-                      try {
-                        SoundManager.play('victory');
-                      } catch (_) { }
-                      Alert.alert(
-                        'Coins Earned! 🎁',
-                        `Congratulations! You have received +${rewardCoins} free coins!\nTotal Balance: ${newCoins.toLocaleString()} Coins`,
-                        [{ text: 'Awesome!' }]
-                      );
-                    } catch (e) {
-                      Alert.alert('Reward Unlocked! 🎁', `Congratulations! You earned +${rewardCoins} free coins!`);
-                    }
-                  },
-                  () => {
-                    console.log('Rewarded Ad finished/closed');
-                  },
-                  () => {
-                    // Ad is not ready / still loading
-                    Alert.alert(
-                      'Video Ad Loading ⏳',
-                      'Ad is currently loading from network. Please wait a few seconds and try again, or check your internet connection.',
-                      [{ text: 'OK' }]
-                    );
-                  }
-                );
-              }}
-            >
-              <View style={[styles.iconBox, { backgroundColor: 'rgba(234, 179, 8, 0.15)' }]}>
-                <StarReviewIcon size={18} color="#EAB308" />
-              </View>
-              <View style={styles.rowContent}>
-                <Text style={[styles.rowTitle, { color: textColor }]}>Watch Ad & Earn Coins</Text>
-                <Text style={[styles.rowSubtitle, { color: subtextColor }]}>
-                  Watch video to earn +250 free coins
-                </Text>
-              </View>
-              <View style={styles.navRight}>
-                <View style={[styles.badge, { backgroundColor: 'rgba(234, 179, 8, 0.2)' }]}>
-                  <Text style={[styles.badgeText, { color: '#EAB308' }]}>+250 Coins</Text>
-                </View>
-                <ChevronRightIcon size={16} color={subtextColor} />
-              </View>
-            </TouchableOpacity>
           </View>
         </View>
 
@@ -740,11 +657,7 @@ export default function SettingsScreen({ onNavigate, onBack }) {
         </TouchableOpacity>
 
         {/* Footer */}
-        <View style={styles.footer}>
-          <Text style={[styles.footerText, { color: subtextColor }]}>
-            Ludo Vexa • Version {APP_VERSION}
-          </Text>
-        </View>
+
       </ScrollView>
     </SafeAreaView>
   );
@@ -774,7 +687,7 @@ const styles = StyleSheet.create({
   sectionHeader: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#64748B',
+    color: 'white',
     marginBottom: 8,
     marginLeft: 6,
     letterSpacing: 0.6,
