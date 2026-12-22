@@ -3,7 +3,7 @@ import {
   StyleSheet,
   View,
   Text,
-  TouchableOpacity,
+  Pressable,
   StatusBar,
   FlatList,
   ScrollView,
@@ -16,644 +16,317 @@ import { useTheme } from '../context/ThemeContext';
 import SoundManager from '../utils/SoundManager';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
-const SLIDE_WIDTH = SCREEN_WIDTH;
-const PREVIEW_BOARD_SIZE = Math.min(SCREEN_WIDTH - 64, SCREEN_HEIGHT * 0.42, 310);
+const BOARD_SIZE = Math.min(SCREEN_WIDTH - 48, SCREEN_HEIGHT * 0.45, 350);
+const THUMB_STEP = 76; // thumbnail width 64 + gap 12
+
+const PLAYERS = ['red', 'green', 'yellow', 'blue'];
 
 const PREVIEW_BOARD_STATE = Object.freeze({
-  activePlayers: ['red', 'green', 'yellow', 'blue'],
+  activePlayers: PLAYERS,
   currentTurn: 'red',
   status: 'ROLLING',
   movableTokenIds: [],
   isVsAi: false,
   userColor: 'red',
-  tokens: {
-    red: [
-      { id: 'prev_red_0', player: 'red', index: 0, step: -1 },
-      { id: 'prev_red_1', player: 'red', index: 1, step: -1 },
-      { id: 'prev_red_2', player: 'red', index: 2, step: -1 },
-      { id: 'prev_red_3', player: 'red', index: 3, step: 0 },
-    ],
-    green: [
-      { id: 'prev_green_0', player: 'green', index: 0, step: -1 },
-      { id: 'prev_green_1', player: 'green', index: 1, step: -1 },
-      { id: 'prev_green_2', player: 'green', index: 2, step: -1 },
-      { id: 'prev_green_3', player: 'green', index: 3, step: 0 },
-    ],
-    yellow: [
-      { id: 'prev_yellow_0', player: 'yellow', index: 0, step: -1 },
-      { id: 'prev_yellow_1', player: 'yellow', index: 1, step: -1 },
-      { id: 'prev_yellow_2', player: 'yellow', index: 2, step: -1 },
-      { id: 'prev_yellow_3', player: 'yellow', index: 3, step: 0 },
-    ],
-    blue: [
-      { id: 'prev_blue_0', player: 'blue', index: 0, step: -1 },
-      { id: 'prev_blue_1', player: 'blue', index: 1, step: -1 },
-      { id: 'prev_blue_2', player: 'blue', index: 2, step: -1 },
-      { id: 'prev_blue_3', player: 'blue', index: 3, step: 0 },
-    ],
-  },
+  tokens: Object.fromEntries(
+    PLAYERS.map((player) => [
+      player,
+      [0, 1, 2, 3].map((index) => ({
+        id: `prev_${player}_${index}`,
+        player,
+        index,
+        step: index === 3 ? 0 : -1,
+      })),
+    ])
+  ),
 });
 
-const NOOP = () => {};
+const NOOP = () => { };
 
 const CATEGORIES = [
-  { id: 'all', label: 'All Styles' },
-  { id: 'dark', label: 'Dark Mode' },
-  { id: 'light', label: 'Light Mode' },
+  { id: 'all', label: 'All boards' },
+  { id: 'dark', label: 'Dark' },
+  { id: 'light', label: 'Light' },
 ];
+
+const matches = (theme, category) =>
+  category === 'all' || (category === 'dark' ? theme.dark : !theme.dark);
+
+const playTap = () => {
+  try {
+    SoundManager.play('buttonTap');
+  } catch (_) { }
+};
+
+// Theme ke 4 colors se bana chhota ludo board
+function MiniBoard({ colors = [] }) {
+  return (
+    <View style={styles.mini}>
+      {[0, 1, 2, 3].map((i) => (
+        <View key={i} style={[styles.miniHome, { backgroundColor: colors[i] }]}>
+          <View style={styles.miniYard} />
+        </View>
+      ))}
+      <View style={styles.miniCenter} />
+    </View>
+  );
+}
 
 export default function ThemeScreen({ onBack, onSelectTheme }) {
   const { appTheme, ludoThemeId, setLudoTheme, ludoThemesList } = useTheme();
+  const c = appTheme.colors;
 
-  const [selectedThemeId, setSelectedThemeId] = useState(ludoThemeId || 'classic');
-  const [activeCategory, setActiveCategory] = useState('all');
-  const [saveToast, setSaveToast] = useState(null);
+  const [selectedId, setSelectedId] = useState(ludoThemeId || 'classic');
+  const [category, setCategory] = useState('all');
 
   const carouselRef = useRef(null);
-  const pillStripRef = useRef(null);
+  const stripRef = useRef(null);
 
-  const filteredThemes = useMemo(() => {
-    return ludoThemesList.filter((t) => {
-      if (activeCategory === 'dark') return t.dark;
-      if (activeCategory === 'light') return !t.dark;
-      return true;
-    });
-  }, [ludoThemesList, activeCategory]);
+  const themes = useMemo(
+    () => ludoThemesList.filter((t) => matches(t, category)),
+    [ludoThemesList, category]
+  );
 
-  const activeIndex = useMemo(() => {
-    const idx = filteredThemes.findIndex((t) => t.id === selectedThemeId);
-    return idx >= 0 ? idx : 0;
-  }, [filteredThemes, selectedThemeId]);
+  const activeIndex = Math.max(0, themes.findIndex((t) => t.id === selectedId));
+  const active = themes[activeIndex] || ludoThemesList[0];
+  const isEquipped = active?.id === ludoThemeId;
+  const accent = active?.colors?.[0] || c.primary;
 
-  const activeThemeObj = filteredThemes[activeIndex] || filteredThemes[0] || ludoThemesList[0];
-
-  // Scroll carousel to currently equipped theme on initial mount
+  // Selected thumbnail hamesha beech me rahe
   useEffect(() => {
-    const initialIdx = filteredThemes.findIndex((t) => t.id === (ludoThemeId || 'classic'));
-    if (initialIdx > 0 && carouselRef.current) {
-      const timer = setTimeout(() => {
-        carouselRef.current?.scrollToIndex({ index: initialIdx, animated: false });
-      }, 40);
-      return () => clearTimeout(timer);
-    }
-  }, []);
+    stripRef.current?.scrollTo({
+      x: Math.max(0, activeIndex * THUMB_STEP - SCREEN_WIDTH / 2 + 52),
+      animated: true,
+    });
+  }, [activeIndex]);
 
-  const scrollToThemeIndex = useCallback(
-    (index, animated = true) => {
-      if (index < 0 || index >= filteredThemes.length) return;
-      const target = filteredThemes[index];
-      if (!target) return;
-      setSelectedThemeId(target.id);
-      carouselRef.current?.scrollToIndex({ index, animated });
-      pillStripRef.current?.scrollTo({
-        x: Math.max(0, index * 116 - SCREEN_WIDTH / 2 + 58),
-        animated,
-      });
-    },
-    [filteredThemes]
-  );
+  const jumpTo = (index) => {
+    playTap();
+    setSelectedId(themes[index].id);
+    carouselRef.current?.scrollToIndex({ index, animated: true });
+  };
 
-  const handleCategoryChange = useCallback(
-    (catId) => {
-      try {
-        SoundManager.play('buttonTap');
-      } catch (_) {}
-      setActiveCategory(catId);
-      const nextList = ludoThemesList.filter((t) => {
-        if (catId === 'dark') return t.dark;
-        if (catId === 'light') return !t.dark;
-        return true;
-      });
-      const existingIdx = nextList.findIndex((t) => t.id === selectedThemeId);
-      const targetIdx = existingIdx >= 0 ? existingIdx : 0;
-      if (nextList[targetIdx]) {
-        setSelectedThemeId(nextList[targetIdx].id);
-      }
+  const changeCategory = (id) => {
+    playTap();
+    const next = ludoThemesList.filter((t) => matches(t, id));
+    const index = Math.max(0, next.findIndex((t) => t.id === selectedId));
+    setCategory(id);
+    if (next[index]) {
+      setSelectedId(next[index].id);
       setTimeout(() => {
-        carouselRef.current?.scrollToIndex({ index: targetIdx, animated: false });
+        carouselRef.current?.scrollToIndex({ index, animated: false });
       }, 20);
-    },
-    [ludoThemesList, selectedThemeId]
-  );
+    }
+  };
 
-  const handleMomentumScrollEnd = useCallback(
-    (event) => {
-      const offsetX = event.nativeEvent.contentOffset.x;
-      const newIndex = Math.round(offsetX / SLIDE_WIDTH);
-      if (newIndex >= 0 && newIndex < filteredThemes.length) {
-        const theme = filteredThemes[newIndex];
-        if (theme && theme.id !== selectedThemeId) {
-          setSelectedThemeId(theme.id);
-          pillStripRef.current?.scrollTo({
-            x: Math.max(0, newIndex * 116 - SCREEN_WIDTH / 2 + 58),
-            animated: true,
-          });
-        }
-      }
-    },
-    [filteredThemes, selectedThemeId]
-  );
+  const handleScrollEnd = (e) => {
+    const index = Math.round(e.nativeEvent.contentOffset.x / SCREEN_WIDTH);
+    if (themes[index]) setSelectedId(themes[index].id);
+  };
 
-  const handleApplyTheme = useCallback(
-    async (themeIdToApply) => {
-      try {
-        SoundManager.play('buttonTap');
-      } catch (_) {}
-      const targetId = themeIdToApply || activeThemeObj?.id || 'classic';
-      setSelectedThemeId(targetId);
-      await setLudoTheme(targetId);
-      onSelectTheme?.(targetId);
-
-      setSaveToast('✓ Ludo Board Style Applied!');
-      setTimeout(() => {
-        setSaveToast(null);
-        onBack?.();
-      }, 650);
-    },
-    [activeThemeObj, setLudoTheme, onSelectTheme, onBack]
-  );
-
-  const handleStepSlide = useCallback(
-    (delta) => {
-      const nextIdx = activeIndex + delta;
-      if (nextIdx >= 0 && nextIdx < filteredThemes.length) {
-        try {
-          SoundManager.play('buttonTap');
-        } catch (_) {}
-        scrollToThemeIndex(nextIdx, true);
-      }
-    },
-    [activeIndex, filteredThemes.length, scrollToThemeIndex]
-  );
-
-  const getItemLayout = useCallback(
-    (_data, index) => ({
-      length: SLIDE_WIDTH,
-      offset: SLIDE_WIDTH * index,
-      index,
-    }),
-    []
-  );
+  const handleApply = async () => {
+    if (!active) return;
+    playTap();
+    await setLudoTheme(active.id);
+    onSelectTheme?.(active.id);
+    onBack?.();
+  };
 
   const renderSlide = useCallback(
-    ({ item }) => {
-      const isEquipped = ludoThemeId === item.id;
-      return (
-        <View style={[styles.slidePage, { width: SLIDE_WIDTH }]}>
-          <View
-            style={[
-              styles.slideCard,
-              {
-                backgroundColor: appTheme.colors.surface,
-                borderColor: isEquipped ? appTheme.colors.primary : appTheme.colors.border,
-              },
-            ]}
-          >
-            {/* Card Header Row */}
-            <View style={styles.slideCardHeader}>
-              <View style={styles.slideTitleGroup}>
-                <Text style={styles.slideIcon}>{item.icon}</Text>
-                <View>
-                  <Text style={[styles.slideName, { color: appTheme.colors.text }]} numberOfLines={1}>
-                    {item.name}
-                  </Text>
-                  <Text style={[styles.slideModeLabel, { color: appTheme.colors.secondaryText }]}>
-                    {item.dark ? '🌙 Dark Board' : '☀️ Light Board'}
-                  </Text>
-                </View>
-              </View>
-
-              {isEquipped ? (
-                <View style={[styles.inUseBadge, { backgroundColor: appTheme.colors.primary }]}>
-                  <Text style={styles.inUseBadgeText}>✓ IN USE</Text>
-                </View>
-              ) : (
-                <View style={styles.swatchRow}>
-                  {(item.colors || []).slice(0, 4).map((c, i) => (
-                    <View key={i} style={[styles.swatchDot, { backgroundColor: c }]} />
-                  ))}
-                </View>
-              )}
-            </View>
-
-            {/* Live Full Ludo Board Preview */}
-            <View style={styles.boardPreviewStage}>
-              <LudoBoardExact
-                state={PREVIEW_BOARD_STATE}
-                onSelectToken={NOOP}
-                boardSize={PREVIEW_BOARD_SIZE}
-                theme={item.id}
-                previewMode={true}
-              />
-            </View>
-          </View>
+    ({ item }) => (
+      <View style={styles.slide}>
+        <View style={[styles.tray, { backgroundColor: c.surface, borderColor: c.border }]}>
+          <LudoBoardExact
+            state={PREVIEW_BOARD_STATE}
+            onSelectToken={NOOP}
+            boardSize={BOARD_SIZE}
+            theme={item.id}
+            previewMode
+          />
         </View>
-      );
-    },
-    [appTheme, ludoThemeId]
+      </View>
+    ),
+    [c]
   );
 
-  const isCurrentEquipped = activeThemeObj?.id === ludoThemeId;
-
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: appTheme.colors.background }]}>
-      <StatusBar barStyle="light-content" backgroundColor={appTheme.colors.surface} />
-      <ScreenHeader title="Ludo Board Styles" onBack={onBack} />
+    <SafeAreaView style={[styles.container, { backgroundColor: c.background }]}>
+      <StatusBar barStyle="light-content" backgroundColor={c.surface} />
+      <ScreenHeader title="Board Themes" onBack={onBack} />
 
-      {/* Category Filter Tabs */}
-      <View style={[styles.tabsContainer, { backgroundColor: appTheme.colors.surface }]}>
+      <View style={styles.tabs}>
         {CATEGORIES.map((cat) => {
-          const isActive = activeCategory === cat.id;
+          const on = category === cat.id;
           return (
-            <TouchableOpacity
-              key={cat.id}
-              activeOpacity={0.8}
-              onPress={() => handleCategoryChange(cat.id)}
-              style={[
-                styles.tabBtn,
-                isActive && [styles.activeTabBtn, { backgroundColor: appTheme.colors.primary }],
-              ]}
-            >
-              <Text style={[styles.tabText, isActive && styles.activeTabText]}>
+            <Pressable key={cat.id} onPress={() => changeCategory(cat.id)} hitSlop={8}>
+              <Text style={[styles.tabText, { color: on ? c.text : c.secondaryText }]}>
                 {cat.label}
               </Text>
-            </TouchableOpacity>
+              <View style={[styles.tabLine, on && { backgroundColor: accent }]} />
+            </Pressable>
           );
         })}
       </View>
 
-      {/* Save Toast */}
-      {saveToast && (
-        <View style={[styles.toastContainer, { backgroundColor: appTheme.colors.primary }]}>
-          <Text style={styles.toastText}>{saveToast}</Text>
-        </View>
-      )}
-
-      {/* Horizontal Swipeable Live Ludo Board Carousel */}
-      <View style={styles.carouselWrapper}>
+      <View style={styles.stage}>
         <FlatList
           ref={carouselRef}
-          data={filteredThemes}
-          keyExtractor={(item) => item.id}
+          data={themes}
+          keyExtractor={(t) => t.id}
           renderItem={renderSlide}
           horizontal
           pagingEnabled
           showsHorizontalScrollIndicator={false}
-          decelerationRate="fast"
-          getItemLayout={getItemLayout}
-          onMomentumScrollEnd={handleMomentumScrollEnd}
-          initialNumToRender={2}
-          maxToRenderPerBatch={2}
+          initialScrollIndex={activeIndex}
+          getItemLayout={(_, index) => ({
+            length: SCREEN_WIDTH,
+            offset: SCREEN_WIDTH * index,
+            index,
+          })}
+          onMomentumScrollEnd={handleScrollEnd}
+          initialNumToRender={1}
+          maxToRenderPerBatch={1}
           windowSize={3}
-          removeClippedSubviews={true}
         />
       </View>
 
-      {/* Slide Navigation Row (Prev / Counter / Next) */}
-      <View style={styles.navControlsRow}>
-        <TouchableOpacity
-          activeOpacity={0.75}
-          disabled={activeIndex <= 0}
-          onPress={() => handleStepSlide(-1)}
-          style={[
-            styles.arrowBtn,
-            { backgroundColor: appTheme.colors.surface, borderColor: appTheme.colors.border },
-            activeIndex <= 0 && styles.arrowBtnDisabled,
-          ]}
-        >
-          <Text style={[styles.arrowText, { color: appTheme.colors.text }]}>‹</Text>
-        </TouchableOpacity>
+      <Text style={[styles.name, { color: c.text }]} numberOfLines={1}>
+        {active?.name}
+      </Text>
+      <Text style={[styles.meta, { color: c.secondaryText }]}>
+        {isEquipped ? 'You are playing on this board' : 'Swipe to try other boards'}
+      </Text>
 
-        <View style={styles.counterBlock}>
-          <Text style={[styles.swipeHintText, { color: appTheme.colors.secondaryText }]}>
-            ← Swipe to browse board styles →
-          </Text>
-          <Text style={[styles.counterText, { color: appTheme.colors.text }]}>
-            {activeIndex + 1} / {filteredThemes.length}
-          </Text>
-        </View>
-
-        <TouchableOpacity
-          activeOpacity={0.75}
-          disabled={activeIndex >= filteredThemes.length - 1}
-          onPress={() => handleStepSlide(1)}
-          style={[
-            styles.arrowBtn,
-            { backgroundColor: appTheme.colors.surface, borderColor: appTheme.colors.border },
-            activeIndex >= filteredThemes.length - 1 && styles.arrowBtnDisabled,
-          ]}
-        >
-          <Text style={[styles.arrowText, { color: appTheme.colors.text }]}>›</Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* Quick-Jump Horizontal Pill Strip */}
-      <View style={styles.pillStripWrapper}>
+      <View>
         <ScrollView
-          ref={pillStripRef}
+          ref={stripRef}
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.pillStripContent}
+          contentContainerStyle={styles.strip}
         >
-          {filteredThemes.map((theme, idx) => {
-            const isSelected = idx === activeIndex;
-            const isEquipped = ludoThemeId === theme.id;
-            return (
-              <TouchableOpacity
-                key={theme.id}
-                activeOpacity={0.8}
-                onPress={() => {
-                  try {
-                    SoundManager.play('buttonTap');
-                  } catch (_) {}
-                  scrollToThemeIndex(idx, true);
-                }}
-                style={[
-                  styles.quickPill,
-                  {
-                    backgroundColor: appTheme.colors.surface,
-                    borderColor: isSelected
-                      ? appTheme.colors.primary
-                      : 'rgba(255, 255, 255, 0.1)',
-                  },
-                  isSelected && { backgroundColor: appTheme.colors.primary + '22' },
-                ]}
-              >
-                <View style={styles.pillMiniSwatch}>
-                  {(theme.colors || []).slice(0, 4).map((c, cIdx) => (
-                    <View key={cIdx} style={[styles.pillMiniDot, { backgroundColor: c }]} />
-                  ))}
+          {themes.map((theme, i) => (
+            <Pressable
+              key={theme.id}
+              onPress={() => jumpTo(i)}
+              accessibilityRole="button"
+              accessibilityLabel={theme.name}
+              accessibilityState={{ selected: i === activeIndex }}
+              style={[styles.thumb, i === activeIndex && { borderColor: c.text }]}
+            >
+              <MiniBoard colors={theme.colors} />
+              {theme.id === ludoThemeId && (
+                <View style={[styles.tick, { backgroundColor: c.primary }]}>
+                  <Text style={[styles.tickText, { color: c.onPrimary || '#FFFFFF' }]}>✓</Text>
                 </View>
-                <Text
-                  style={[
-                    styles.pillLabel,
-                    { color: isSelected ? appTheme.colors.text : appTheme.colors.secondaryText },
-                  ]}
-                  numberOfLines={1}
-                >
-                  {isEquipped ? '✓ ' : ''}
-                  {theme.name}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
+              )}
+            </Pressable>
+          ))}
         </ScrollView>
       </View>
 
-      {/* Sticky Bottom Apply Bar */}
-      <View
-        style={[
-          styles.bottomSaveBar,
-          { backgroundColor: appTheme.colors.surface, borderColor: appTheme.colors.border },
+      <Pressable
+        onPress={handleApply}
+        disabled={isEquipped}
+        style={({ pressed }) => [
+          styles.button,
+          { backgroundColor: isEquipped ? c.card : c.primary },
+          pressed && styles.buttonPressed,
         ]}
       >
-        <View style={styles.bottomBarTextCol}>
-          <Text style={[styles.bottomSelectedLabel, { color: appTheme.colors.secondaryText }]}>
-            {isCurrentEquipped ? 'CURRENTLY ACTIVE' : 'SELECTED BOARD STYLE'}
-          </Text>
-          <Text style={[styles.bottomSelectedValue, { color: appTheme.colors.text }]} numberOfLines={1}>
-            {activeThemeObj?.icon} {activeThemeObj?.name}
-          </Text>
-        </View>
-        <TouchableOpacity
-          activeOpacity={0.85}
-          onPress={() => handleApplyTheme(activeThemeObj?.id)}
-          style={[styles.saveApplyBtn, { backgroundColor: appTheme.colors.primary }]}
+        <Text
+          style={[
+            styles.buttonText,
+            { color: isEquipped ? c.secondaryText : c.onPrimary || '#FFFFFF' },
+          ]}
         >
-          <Text style={styles.saveApplyBtnText}>
-            {isCurrentEquipped ? '✓ Equipped' : 'Apply Style'}
-          </Text>
-        </TouchableOpacity>
-      </View>
+          {isEquipped ? 'In use' : 'Use this board'}
+        </Text>
+      </Pressable>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  tabsContainer: {
+  container: { flex: 1 },
+  tabs: {
     flexDirection: 'row',
-    marginHorizontal: 16,
-    marginTop: 8,
-    marginBottom: 6,
-    borderRadius: 14,
-    padding: 4,
+    justifyContent: 'center',
+    gap: 32,
+    marginTop: 12,
+  },
+  tabText: { fontSize: 15, fontWeight: '700' },
+  tabLine: { height: 3, borderRadius: 2, marginTop: 6 },
+  stage: { flex: 1, justifyContent: 'center' },
+  slide: { width: SCREEN_WIDTH, alignItems: 'center', justifyContent: 'center' },
+  // Moti neeche wali border se board table par rakha hua lagta hai
+  tray: {
+    padding: 8,
+    borderRadius: 18,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderBottomWidth: 9,
   },
-  tabBtn: {
-    flex: 1,
-    paddingVertical: 8,
-    alignItems: 'center',
-    borderRadius: 10,
-  },
-  activeTabBtn: {
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  tabText: {
-    color: '#94A3B8',
-    fontSize: 12.5,
-    fontWeight: '700',
-  },
-  activeTabText: {
-    color: '#FFFFFF',
-    fontWeight: '800',
-  },
-  toastContainer: {
-    marginHorizontal: 16,
-    marginBottom: 6,
-    paddingVertical: 7,
-    paddingHorizontal: 14,
-    borderRadius: 10,
-    alignItems: 'center',
-  },
-  toastText: {
-    color: '#FFFFFF',
-    fontSize: 12.5,
-    fontWeight: '800',
-  },
-  carouselWrapper: {
-    flex: 1,
-    justifyContent: 'center',
-  },
-  slidePage: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 16,
-  },
-  slideCard: {
-    width: '100%',
-    borderRadius: 22,
-    borderWidth: 1.5,
-    paddingVertical: 14,
-    paddingHorizontal: 14,
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.3,
-    shadowRadius: 10,
-    elevation: 6,
-  },
-  slideCardHeader: {
-    width: '100%',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-  },
-  slideTitleGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    flex: 1,
-  },
-  slideIcon: {
-    fontSize: 22,
-  },
-  slideName: {
-    fontSize: 16,
-    fontWeight: '800',
-  },
-  slideModeLabel: {
-    fontSize: 11.5,
-    fontWeight: '600',
-    marginTop: 1,
-  },
-  inUseBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 10,
-  },
-  inUseBadgeText: {
-    color: '#FFFFFF',
-    fontSize: 10,
+  name: {
+    fontSize: 28,
     fontWeight: '900',
-    letterSpacing: 0.5,
+    textAlign: 'center',
+    paddingHorizontal: 24,
   },
-  swatchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  swatchDot: {
-    width: 11,
-    height: 11,
-    borderRadius: 5.5,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.25)',
-  },
-  boardPreviewStage: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 4,
-  },
-  navControlsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingVertical: 6,
-  },
-  arrowBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  arrowBtnDisabled: {
-    opacity: 0.35,
-  },
-  arrowText: {
-    fontSize: 24,
-    fontWeight: '700',
-    lineHeight: 26,
-  },
-  counterBlock: {
-    alignItems: 'center',
-  },
-  swipeHintText: {
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  counterText: {
-    fontSize: 13,
-    fontWeight: '800',
-    marginTop: 2,
-  },
-  pillStripWrapper: {
-    height: 54,
-    marginBottom: 4,
-  },
-  pillStripContent: {
-    paddingHorizontal: 16,
-    alignItems: 'center',
-    gap: 8,
-  },
-  quickPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    paddingHorizontal: 11,
-    paddingVertical: 8,
+  meta: { fontSize: 13, textAlign: 'center', marginTop: 2 },
+  strip: { paddingHorizontal: 16, paddingVertical: 16, gap: 12 },
+  thumb: {
+    width: 64,
+    height: 64,
+    padding: 3,
     borderRadius: 14,
-    borderWidth: 1.5,
-    width: 116,
+    borderWidth: 2.5,
+    borderColor: 'transparent',
   },
-  pillMiniSwatch: {
+  mini: {
+    flex: 1,
     flexDirection: 'row',
     flexWrap: 'wrap',
-    width: 14,
-    height: 14,
-    gap: 2,
+    borderRadius: 8,
+    overflow: 'hidden',
+    backgroundColor: '#FFFFFF',
   },
-  pillMiniDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  pillLabel: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    flex: 1,
-  },
-  bottomSaveBar: {
-    flexDirection: 'row',
+  miniHome: {
+    width: '50%',
+    height: '50%',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderTopWidth: 1,
+    justifyContent: 'center',
   },
-  bottomBarTextCol: {
-    flex: 1,
-    paddingRight: 12,
+  miniYard: { width: 12, height: 12, borderRadius: 6, backgroundColor: '#FFFFFF' },
+  miniCenter: {
+    position: 'absolute',
+    top: '50%',
+    left: '50%',
+    width: 10,
+    height: 10,
+    marginTop: -5,
+    marginLeft: -5,
+    backgroundColor: '#FFFFFF',
+    transform: [{ rotate: '45deg' }],
   },
-  bottomSelectedLabel: {
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 1,
+  tick: {
+    position: 'absolute',
+    top: -5,
+    right: -5,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  bottomSelectedValue: {
-    fontSize: 14.5,
-    fontWeight: '800',
-    marginTop: 2,
+  tickText: { fontSize: 12, fontWeight: '900' },
+  button: {
+    marginHorizontal: 20,
+    marginBottom: 12,
+    paddingVertical: 16,
+    borderRadius: 16,
+    alignItems: 'center',
+    borderBottomWidth: 5,
+    borderBottomColor: 'rgba(0, 0, 0, 0.28)',
   },
-  saveApplyBtn: {
-    paddingHorizontal: 20,
-    paddingVertical: 11,
-    borderRadius: 12,
-  },
-  saveApplyBtnText: {
-    color: '#FFFFFF',
-    fontSize: 13.5,
-    fontWeight: '900',
-  },
+  buttonPressed: { borderBottomWidth: 2, marginTop: 3 },
+  buttonText: { fontSize: 17, fontWeight: '900' },
 });

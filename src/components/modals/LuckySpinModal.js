@@ -1,503 +1,390 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
-  StyleSheet,
-  View,
-  Text,
-  Modal,
-  TouchableOpacity,
-  Animated,
-  Easing,
-  Vibration,
-  ActivityIndicator,
+  StyleSheet, View, Text, Modal, Pressable, Animated, Easing,
+  Vibration, ActivityIndicator,
 } from 'react-native';
+import Svg, { Polygon } from 'react-native-svg';
 import SoundManager from '../../utils/SoundManager';
 import { AdService } from '../../services';
-import { CoinIcon } from '../ui/AppIcons';
+import { CoinIcon, CloseIcon } from '../ui/AppIcons';
 import { loadSpinData, saveSpinData } from '../../utils/storage';
+import { useTheme } from '../../context/ThemeContext';
 
-const PRIZES = [
-  { id: 1, label: '100', amount: 100, color: '#3B82F6', text: '#FFFFFF' },
-  { id: 2, label: '500', amount: 500, color: '#10B981', text: '#FFFFFF' },
-  { id: 3, label: '250', amount: 250, color: '#F59E0B', text: '#FFFFFF' },
-  { id: 4, label: '1000', amount: 1000, color: '#EC4899', text: '#FFFFFF' },
-  { id: 5, label: '150', amount: 150, color: '#8B5CF6', text: '#FFFFFF' },
-  { id: 6, label: '750', amount: 750, color: '#06B6D4', text: '#FFFFFF' },
-  { id: 7, label: '300', amount: 300, color: '#EAB308', text: '#FFFFFF' },
-  { id: 8, label: '2000', amount: 2000, color: '#EF4444', text: '#FFFFFF' },
-];
+const PRIZE_AMOUNTS = [100, 500, 250, 1000, 150, 750, 300, 2000];
+
+const R = 128; // wheel radius
+const STEP = 360 / PRIZE_AMOUNTS.length;
+const WEDGE = 2 * R * Math.tan(Math.PI / PRIZE_AMOUNTS.length) + 1;
+const BULBS = 16;
+const PIECES = 14;
+
+const sound = (name, ms) => {
+  try {
+    SoundManager.play(name);
+    if (ms) Vibration.vibrate(ms);
+  } catch (_) { }
+};
 
 export default function LuckySpinModal({
-  visible,
-  onClose,
-  onRewardCoins,
-  userCoins = 1000,
-  theme,
+  visible, onClose, onRewardCoins, userCoins = 1000, theme,
 }) {
-  const spinAnim = useRef(new Animated.Value(0)).current;
-  const currentRotationRef = useRef(0);
+  const { appTheme } = useTheme();
+  const activeTheme = theme?.colors ? theme : appTheme;
+  const colors = activeTheme?.colors || {};
+
+  const surface = colors.surface || '#0A2238';
+  const cardBg = colors.card || '#12304D';
+  const elevated = colors.elevated || '#1A4066';
+  const primary = colors.primary || '#0284C7';
+  const primaryLight = colors.primaryLight || '#38BDF8';
+  const primaryDark = colors.primaryDark || '#0369A1';
+  const onPrimary = colors.onPrimary || '#FFFFFF';
+  const bg = colors.background || '#061524';
+  const textColor = colors.text || '#FFFFFF';
+  const sub = colors.secondaryText || '#CBD5E1';
+  const borderCol = colors.border || 'rgba(255, 255, 255, 0.1)';
+
+  const prizes = React.useMemo(() => {
+    const sliceColors = [
+      primaryDark,
+      primary,
+      elevated,
+      '#E8457C',
+      primaryDark,
+      primary,
+      elevated,
+      '#F59E0B',
+    ];
+    return PRIZE_AMOUNTS.map((amount, idx) => ({
+      id: idx + 1,
+      amount,
+      color: sliceColors[idx],
+    }));
+  }, [primaryDark, primary, elevated]);
+  const spin = useRef(new Animated.Value(0)).current;
+  const enter = useRef(new Animated.Value(0)).current;
+  const tick = useRef(new Animated.Value(0)).current;
+  const glow = useRef(new Animated.Value(0)).current;
+  const win = useRef(new Animated.Value(0)).current;
+  const rotation = useRef(0);
+  const busy = useRef(false);
+  const timer = useRef(null);
+
   const [isSpinning, setIsSpinning] = useState(false);
   const [isLoadingAd, setIsLoadingAd] = useState(false);
   const [wonPrize, setWonPrize] = useState(null);
-  const [canFreeSpin, setCanFreeSpin] = useState(true);
-  const [statusMessage, setStatusMessage] = useState(null);
+  const [canFreeSpin, setCanFreeSpin] = useState(null); // null = checking
+  const [message, setMessage] = useState(null);
 
-  // Check today's spin availability locally
   useEffect(() => {
-    if (visible) {
-      setWonPrize(null);
-      setStatusMessage(null);
-      setIsLoadingAd(false);
-      loadSpinData().then((data) => {
-        const today = new Date().toDateString();
-        setCanFreeSpin(data?.lastFreeSpinDate !== today);
-      });
-      // Pre-load rewarded ad so button works instantly
-      try {
-        AdService.loadRewardedAd();
-      } catch (_) {}
-    }
-  }, [visible]);
+    if (!visible) return;
+    setWonPrize(null);
+    setMessage(null);
+    setIsLoadingAd(false);
+    enter.setValue(0);
+    Animated.spring(enter, { toValue: 1, friction: 8, tension: 60, useNativeDriver: true }).start();
+
+    const blink = Animated.loop(Animated.sequence([
+      Animated.timing(glow, { toValue: 1, duration: 600, useNativeDriver: true }),
+      Animated.timing(glow, { toValue: 0, duration: 600, useNativeDriver: true }),
+    ]));
+    blink.start();
+
+    loadSpinData().then((data) => {
+      setCanFreeSpin(data?.lastFreeSpinDate !== new Date().toDateString());
+    });
+    try { AdService.loadRewardedAd(); } catch (_) { }
+
+    return () => {
+      blink.stop();
+      clearTimeout(timer.current);
+    };
+  }, [visible, enter, glow]);
+
+  // Pointer kicks every time a wedge boundary passes under it
+  useEffect(() => {
+    let last = 0;
+    const id = spin.addListener(({ value }) => {
+      const slot = Math.floor((value + STEP / 2) / STEP);
+      if (slot !== last) {
+        last = slot;
+        tick.setValue(1);
+        Animated.timing(tick, { toValue: 0, duration: 110, useNativeDriver: true }).start();
+      }
+    });
+    return () => spin.removeListener(id);
+  }, [spin, tick]);
 
   const handleSpin = (isAdSpin = false) => {
-    if (isSpinning) return;
-
-    try {
-      SoundManager.play('diceRoll');
-      Vibration.vibrate(30);
-    } catch (_) {}
-
+    if (busy.current) return;
+    busy.current = true;
+    sound('diceRoll', 30);
     setIsSpinning(true);
     setWonPrize(null);
-    setStatusMessage(null);
+    setMessage(null);
 
-    // Pick random index 0..7
-    const prizeIndex = Math.floor(Math.random() * PRIZES.length);
-    const selected = PRIZES[prizeIndex];
+    const index = Math.floor(Math.random() * prizes.length);
+    const selected = prizes[index];
+    const base = rotation.current - (rotation.current % 360);
+    const target = base + 360 * 6 + ((360 - index * STEP) % 360);
 
-    const segmentAngle = 360 / PRIZES.length; // 45 deg
-    const targetAngle =
-      currentRotationRef.current +
-      1800 +
-      (360 - (prizeIndex * segmentAngle + segmentAngle / 2));
-
-    Animated.timing(spinAnim, {
-      toValue: targetAngle,
-      duration: 3500,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
-    }).start(() => {
-      currentRotationRef.current = targetAngle % 360;
+    Animated.sequence([
+      // small wind-up before launch
+      Animated.timing(spin, {
+        toValue: rotation.current - 20, duration: 300,
+        easing: Easing.out(Easing.quad), useNativeDriver: true,
+      }),
+      Animated.timing(spin, {
+        toValue: target, duration: 4600,
+        easing: Easing.bezier(0.15, 0.7, 0.1, 1), useNativeDriver: true,
+      }),
+    ]).start(() => {
+      rotation.current = target;
+      busy.current = false;
       setIsSpinning(false);
       setWonPrize(selected);
-
-      // Award coins locally to user wallet
       onRewardCoins?.(selected.amount);
-
-      // Save spin date if it was free spin
       if (!isAdSpin) {
-        const today = new Date().toDateString();
-        saveSpinData({ lastFreeSpinDate: today });
+        saveSpinData({ lastFreeSpinDate: new Date().toDateString() });
         setCanFreeSpin(false);
       }
-
-      try {
-        SoundManager.play('victorySound');
-        Vibration.vibrate(50);
-      } catch (_) {}
+      win.setValue(0);
+      Animated.timing(win, { toValue: 1, duration: 900, useNativeDriver: true }).start();
+      sound('victorySound', 50);
     });
   };
 
+  const spinSoon = (delay) => {
+    timer.current = setTimeout(() => handleSpin(true), delay);
+  };
+
   const handleWatchAdSpin = () => {
-    if (isSpinning || isLoadingAd) return;
-
-    try {
-      SoundManager.play('buttonTap');
-    } catch (_) {}
-
+    if (busy.current || isLoadingAd) return;
+    sound('buttonTap');
     setIsLoadingAd(true);
-    setStatusMessage('Loading video ad...');
-
+    setMessage(null);
     let rewarded = false;
 
-    // Show Rewarded Ad to earn extra spin
     AdService.showRewardedAd(
       () => {
         rewarded = true;
         setIsLoadingAd(false);
-        setStatusMessage('🎬 Ad Completed! Spinning Wheel now...');
-        setTimeout(() => handleSpin(true), 400);
+        setMessage('Reward unlocked. Spinning now…');
+        spinSoon(400);
       },
       () => {
         setIsLoadingAd(false);
-        // If ad wasn't loaded or couldn't display, give fallback chance gracefully
-        if (!rewarded) {
-          if (!AdService.isRewardedReady()) {
-            setStatusMessage('🎁 Ad loading in background, extra spin granted!');
-            setTimeout(() => handleSpin(true), 600);
-          } else {
-            setStatusMessage('Ad closed before completion. Watch full ad to spin!');
-          }
+        if (rewarded) return;
+        if (!AdService.isRewardedReady()) {
+          setMessage('Ad is still loading, so this spin is on us.');
+          spinSoon(600);
+        } else {
+          setMessage('Watch the full ad to get your spin.');
         }
       }
     );
   };
 
-  const spinInterpolation = spinAnim.interpolate({
-    inputRange: [0, 360],
-    outputRange: ['0deg', '360deg'],
-  });
-
-  const surface = theme?.colors?.surface || '#0F1E36';
-  const primary = theme?.colors?.primary || '#2563EB';
-  const textColor = theme?.colors?.text || '#FFFFFF';
-  const subtextColor = theme?.colors?.secondaryText || '#94A3B8';
+  const locked = isSpinning || isLoadingAd;
+  const close = () => !locked && onClose?.();
+  const rotate = spin.interpolate({ inputRange: [0, 360], outputRange: ['0deg', '360deg'] });
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={close}>
       <View style={styles.backdrop}>
-        <View style={[styles.card, { backgroundColor: surface, borderColor: 'rgba(255,255,255,0.1)' }]}>
-          {/* Header */}
-          <View style={styles.headerRow}>
-            <View>
-              <Text style={[styles.title, { color: textColor }]}>🎡 Lucky Fortune Spin</Text>
-              <Text style={[styles.subtitle, { color: subtextColor }]}>Spin & Win Free Coins!</Text>
+        <Animated.View
+          style={[styles.sheet, {
+            backgroundColor: surface,
+            borderColor: borderCol,
+            transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [500, 0] }) }],
+          }]}
+        >
+          <View style={styles.handleBar} />
+          <View style={styles.header}>
+            <View style={styles.balance}>
+              <CoinIcon size={15} />
+              <Text style={styles.balanceText}>{(userCoins ?? 0).toLocaleString()}</Text>
             </View>
-            <TouchableOpacity
-              onPress={onClose}
-              disabled={isSpinning || isLoadingAd}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-              style={styles.closeBtn}
-            >
-              <Text style={styles.closeBtnText}>✕</Text>
-            </TouchableOpacity>
+            <Pressable onPress={close} disabled={locked} hitSlop={10} style={styles.closeBtn}>
+              <CloseIcon size={16} color={sub} />
+            </Pressable>
           </View>
 
-          {/* User Wallet Info Pill in Modal */}
-          <View style={styles.walletPill}>
-            <CoinIcon size={14} />
-            <Text style={styles.walletLabel}>Your Balance: </Text>
-            <Text style={styles.walletCoins}>{(userCoins || 1000).toLocaleString()} Coins</Text>
-          </View>
+          <Text style={[styles.title, { color: textColor }]}>Lucky Spin</Text>
+          <Text style={[styles.subtitle, { color: sub }]}>Win up to 2,000 coins</Text>
 
-          {/* Wheel Stage */}
-          <View style={styles.wheelStage}>
-            {/* Top Indicator Arrow */}
-            <View style={styles.arrowPointer}>
-              <Text style={styles.arrowPointerText}>▼</Text>
-            </View>
+          <View style={styles.stage}>
+            <View style={[styles.rim, { backgroundColor: cardBg, shadowColor: primary, borderColor: borderCol }]}>
+              {Array.from({ length: BULBS }, (_, i) => (
+                <Animated.View
+                  key={i}
+                  style={[styles.bulbArm, {
+                    transform: [{ rotate: `${(i * 360) / BULBS}deg` }],
+                    opacity: glow.interpolate({ inputRange: [0, 1], outputRange: i % 2 ? [1, 0.25] : [0.25, 1] }),
+                  }]}
+                >
+                  <View style={[styles.bulb, { backgroundColor: primaryLight }]} />
+                </Animated.View>
+              ))}
 
-            {/* Rotating Wheel Container */}
-            <Animated.View
-              style={[
-                styles.wheelContainer,
-                { transform: [{ rotate: spinInterpolation }] },
-              ]}
-            >
-              {PRIZES.map((prize, idx) => {
-                const angle = (idx * 360) / PRIZES.length;
-                return (
-                  <View
-                    key={prize.id}
-                    style={[
-                      styles.segment,
-                      {
-                        transform: [
-                          { rotate: `${angle}deg` },
-                          { translateY: -70 },
-                        ],
-                      },
-                    ]}
-                  >
-                    <View style={[styles.segmentPill, { backgroundColor: prize.color }]}>
-                      <Text style={[styles.segmentLabel, { color: prize.text }]}>
-                        +{prize.label}
-                      </Text>
+              <Animated.View style={[styles.wheel, { backgroundColor: primaryDark, transform: [{ rotate }] }]}>
+                {prizes.map((p, i) => (
+                  <View key={p.id} style={[styles.slice, { transform: [{ rotate: `${i * STEP}deg` }] }]}>
+                    <View style={[styles.triangle, { borderTopColor: p.color }]} />
+                    <View style={styles.prize}>
+                      <Text style={styles.prizeText}>{p.amount}</Text>
+                      <CoinIcon size={14} />
                     </View>
                   </View>
-                );
-              })}
+                ))}
+              </Animated.View>
 
-              {/* Center Hub */}
-              <View style={[styles.centerHub, { backgroundColor: primary }]}>
-                <CoinIcon size={24} />
+              <View style={[styles.hub, { backgroundColor: surface, borderColor: primaryLight }]}>
+                <CoinIcon size={28} />
               </View>
+            </View>
+
+            <Animated.View
+              style={[styles.pointer, {
+                transform: [{ rotate: tick.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '-24deg'] }) }],
+              }]}
+            >
+              <View style={styles.pointerTip} />
+              <View style={styles.pointerHead} />
             </Animated.View>
           </View>
 
-          {/* Status / Ad Toast */}
-          {statusMessage && (
-            <View style={styles.statusToast}>
-              <Text style={styles.statusToastText}>{statusMessage}</Text>
-            </View>
-          )}
+          <Text style={[styles.message, { color: sub }]}>
+            {message || (canFreeSpin === false
+              ? 'Free spin used today. Watch a short video for another.'
+              : 'You get one free spin every day.')}
+          </Text>
 
-          {/* Won Message Banner */}
-          {wonPrize && (
-            <View style={styles.wonBanner}>
-              <Text style={styles.wonTitle}>🎉 YOU WON +{wonPrize.amount} COINS! 🎉</Text>
-              <Text style={styles.wonSub}>Added directly to your wallet</Text>
-            </View>
-          )}
-
-          {/* Explanation Note for User */}
-          <View style={styles.infoBox}>
-            <Text style={styles.infoText}>
-              {canFreeSpin
-                ? '🎁 1 Free Spin daily! Get 100 to 2000 bonus coins.'
-                : '✅ Daily free spin used! Click below to watch a short video & get extra spin.'}
-            </Text>
-          </View>
-
-          {/* Action Buttons */}
-          <View style={styles.actionsContainer}>
-            {canFreeSpin ? (
-              <TouchableOpacity
-                activeOpacity={0.85}
-                disabled={isSpinning}
-                onPress={() => handleSpin(false)}
-                style={[
-                  styles.spinBtn,
-                  { backgroundColor: '#10B981' },
-                  isSpinning && { opacity: 0.6 },
-                ]}
-              >
-                <Text style={styles.spinBtnText}>
-                  {isSpinning ? 'SPINNING...' : 'FREE DAILY SPIN! 🎁'}
-                </Text>
-              </TouchableOpacity>
+          <Pressable
+            disabled={locked || canFreeSpin === null}
+            onPress={() => (canFreeSpin ? handleSpin(false) : handleWatchAdSpin())}
+            style={({ pressed }) => [
+              styles.button,
+              { backgroundColor: primary },
+              pressed && styles.buttonPressed,
+              (locked || canFreeSpin === null) && { opacity: 0.55 },
+            ]}
+          >
+            {isLoadingAd ? (
+              <ActivityIndicator color={onPrimary} />
             ) : (
-              <TouchableOpacity
-                activeOpacity={0.85}
-                disabled={isSpinning || isLoadingAd}
-                onPress={handleWatchAdSpin}
-                style={[
-                  styles.spinBtn,
-                  { backgroundColor: '#F59E0B' },
-                  (isSpinning || isLoadingAd) && { opacity: 0.7 },
-                ]}
-              >
-                {isLoadingAd ? (
-                  <View style={styles.loadingRow}>
-                    <ActivityIndicator size="small" color="#FFFFFF" />
-                    <Text style={styles.spinBtnText}>LOADING AD...</Text>
-                  </View>
-                ) : (
-                  <Text style={styles.spinBtnText}>
-                    {isSpinning ? 'SPINNING...' : '🎬 WATCH AD FOR EXTRA SPIN'}
-                  </Text>
+              <View style={styles.btnInner}>
+                {!isSpinning && canFreeSpin === false && (
+                  <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
+                    <Polygon points="6,4 20,12 6,20" fill={onPrimary} />
+                  </Svg>
                 )}
-              </TouchableOpacity>
+                <Text style={[styles.buttonText, { color: onPrimary }]}>
+                  {isSpinning ? 'Spinning…' : canFreeSpin === false ? 'Watch Ad & Spin' : 'Spin for Free'}
+                </Text>
+              </View>
             )}
-          </View>
-        </View>
+          </Pressable>
+
+          {wonPrize && (
+            <View style={[styles.winLayer, { backgroundColor: `${bg}EA` }]}>
+              {Array.from({ length: PIECES }, (_, i) => {
+                const a = (i / PIECES) * Math.PI * 2;
+                const d = i % 2 ? 160 : 115;
+                const move = (to) => win.interpolate({ inputRange: [0, 1], outputRange: [0, to] });
+                return (
+                  <Animated.View
+                    key={i}
+                    style={[styles.confetti, {
+                      backgroundColor: prizes[i % prizes.length].color,
+                      opacity: win.interpolate({ inputRange: [0, 0.7, 1], outputRange: [1, 1, 0] }),
+                      transform: [
+                        { translateX: move(Math.cos(a) * d) },
+                        { translateY: move(Math.sin(a) * d) },
+                        { rotate: `${i * 40}deg` },
+                      ],
+                    }]}
+                  />
+                );
+              })}
+              <Animated.View
+                style={[styles.winCard, {
+                  transform: [{ scale: win.interpolate({ inputRange: [0, 0.35, 0.55, 1], outputRange: [0.3, 1.1, 1, 1] }) }],
+                }]}
+              >
+                <CoinIcon size={52} />
+                <Text style={[styles.winAmount, { color: primaryLight }]}>+{wonPrize.amount.toLocaleString()}</Text>
+                <Text style={[styles.winSub, { color: sub }]}>Coins added to your wallet</Text>
+                <Pressable onPress={() => setWonPrize(null)} style={[styles.button, styles.winButton, { backgroundColor: primary }]}>
+                  <Text style={[styles.buttonText, { color: onPrimary }]}>Collect</Text>
+                </Pressable>
+              </Animated.View>
+            </View>
+          )}
+        </Animated.View>
       </View>
     </Modal>
   );
 }
 
+const fill = { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 };
+const center = { alignItems: 'center', justifyContent: 'center' };
+
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.78)',
-    justifyContent: 'center',
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.68)', justifyContent: 'flex-end' },
+  sheet: {
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    paddingBottom: 26,
     alignItems: 'center',
-    padding: 20,
+    overflow: 'hidden',
+    borderTopWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
   },
-  card: {
-    width: '100%',
-    maxWidth: 360,
-    borderRadius: 24,
-    borderWidth: 1.5,
-    paddingVertical: 18,
-    paddingHorizontal: 16,
-    alignItems: 'center',
+  handleBar: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    alignSelf: 'center',
+    marginBottom: 12,
   },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    width: '100%',
-    paddingHorizontal: 8,
-    marginBottom: 10,
-  },
-  title: {
-    fontSize: 18,
-    fontWeight: '900',
-    letterSpacing: 0.5,
-  },
-  subtitle: {
-    fontSize: 11.5,
-    fontWeight: '600',
-    marginTop: 2,
-  },
-  closeBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  closeBtnText: {
-    color: '#94A3B8',
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  walletPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(245, 158, 11, 0.12)',
-    borderColor: 'rgba(245, 158, 11, 0.4)',
-    borderWidth: 1,
-    borderRadius: 20,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    marginBottom: 6,
-    gap: 6,
-  },
-  walletLabel: {
-    color: '#CBD5E1',
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  walletCoins: {
-    color: '#FBBF24',
-    fontSize: 12,
-    fontWeight: '900',
-  },
-  wheelStage: {
-    width: 240,
-    height: 240,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginVertical: 10,
-  },
-  arrowPointer: {
-    position: 'absolute',
-    top: -12,
-    zIndex: 99,
-  },
-  arrowPointerText: {
-    color: '#FACC15',
-    fontSize: 26,
-    fontWeight: '900',
-    textShadowColor: '#000000',
-    textShadowOffset: { width: 0, height: 2 },
-    textShadowRadius: 4,
-  },
-  wheelContainer: {
-    width: 220,
-    height: 220,
-    borderRadius: 110,
-    backgroundColor: '#0F172A',
-    borderWidth: 6,
-    borderColor: '#F59E0B',
-    alignItems: 'center',
-    justifyContent: 'center',
-    elevation: 8,
-  },
-  segment: {
-    position: 'absolute',
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: 50,
-  },
-  segmentPill: {
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.25)',
-  },
-  segmentLabel: {
-    fontSize: 11,
-    fontWeight: '900',
-  },
-  centerHub: {
-    width: 50,
+  header: { width: '100%', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  balance: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: 16, paddingHorizontal: 10, paddingVertical: 5 },
+  balanceText: { color: '#FBBF24', fontWeight: '700', fontSize: 13 },
+  closeBtn: { width: 32, height: 32, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.06)', ...center },
+  title: { fontSize: 22, fontWeight: '800', marginTop: 4 },
+  subtitle: { fontSize: 13, marginTop: 2 },
+  stage: { marginTop: 24, marginBottom: 16, alignItems: 'center' },
+  rim: { width: R * 2 + 32, height: R * 2 + 32, borderRadius: R + 16, backgroundColor: '#2A2154', elevation: 12, shadowColor: '#7C4DFF', shadowOpacity: 0.6, shadowRadius: 24, shadowOffset: { width: 0, height: 0 }, ...center },
+  bulbArm: { ...fill, alignItems: 'center', paddingTop: 5 },
+  bulb: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#FFE9A8' },
+  wheel: { width: R * 2, height: R * 2, borderRadius: R, overflow: 'hidden', backgroundColor: '#4C3BCF' },
+  slice: { position: 'absolute', top: 0, left: R - WEDGE / 2, width: WEDGE, height: R * 2, alignItems: 'center' },
+  triangle: { width: 0, height: 0, borderTopWidth: R, borderLeftWidth: WEDGE / 2, borderRightWidth: WEDGE / 2, borderLeftColor: 'transparent', borderRightColor: 'transparent' },
+  prize: { position: 'absolute', top: 16, alignItems: 'center', gap: 3 },
+  prizeText: { color: '#FFFFFF', fontSize: 15, fontWeight: '900' },
+  hub: { position: 'absolute', width: 64, height: 64, borderRadius: 32, backgroundColor: '#17132E', borderWidth: 4, borderColor: '#FFC857', elevation: 14, ...center },
+  pointer: { position: 'absolute', top: -14, width: 30, height: 46, alignItems: 'center', elevation: 16 },
+  pointerHead: { position: 'absolute', top: 0, width: 30, height: 30, borderRadius: 15, backgroundColor: '#FFFFFF' },
+  pointerTip: { position: 'absolute', top: 22, width: 0, height: 0, borderLeftWidth: 12, borderRightWidth: 12, borderTopWidth: 24, borderLeftColor: 'transparent', borderRightColor: 'transparent', borderTopColor: '#FFFFFF' },
+  message: { fontSize: 13, textAlign: 'center', marginBottom: 12 },
+  button: {
+    alignSelf: 'stretch',
     height: 50,
-    borderRadius: 25,
-    borderWidth: 3,
-    borderColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 10,
-    elevation: 4,
+    borderRadius: 14,
+    backgroundColor: '#F59E0B',
+    ...center,
   },
-  statusToast: {
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    marginBottom: 6,
-  },
-  statusToastText: {
-    color: '#FDE047',
-    fontSize: 11.5,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
-  wonBanner: {
-    marginVertical: 6,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 12,
-    backgroundColor: 'rgba(16, 185, 129, 0.2)',
-    borderColor: '#10B981',
-    borderWidth: 1,
-    alignItems: 'center',
-  },
-  wonTitle: {
-    color: '#34D399',
-    fontSize: 14,
-    fontWeight: '900',
-    letterSpacing: 0.5,
-  },
-  wonSub: {
-    color: '#A7F3D0',
-    fontSize: 11,
-    fontWeight: '600',
-    marginTop: 2,
-  },
-  infoBox: {
-    backgroundColor: 'rgba(255,255,255,0.04)',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    marginVertical: 6,
-    width: '100%',
-  },
-  infoText: {
-    color: '#94A3B8',
-    fontSize: 11,
-    textAlign: 'center',
-    lineHeight: 15,
-  },
-  actionsContainer: {
-    width: '100%',
-    marginTop: 6,
-  },
-  spinBtn: {
-    width: '100%',
-    paddingVertical: 14,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    elevation: 4,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.3,
-    shadowRadius: 4,
-  },
-  loadingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  spinBtnText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '900',
-    letterSpacing: 0.5,
-  },
+  buttonPressed: { opacity: 0.85 },
+  btnInner: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  buttonText: { color: '#111827', fontSize: 15, fontWeight: '800' },
+  winLayer: { ...fill, backgroundColor: 'rgba(10,7,28,0.9)', ...center },
+  confetti: { position: 'absolute', width: 9, height: 16, borderRadius: 3 },
+  winCard: { width: '80%', alignItems: 'center' },
+  winAmount: { color: '#FFC857', fontSize: 52, fontWeight: '900', marginTop: 8 },
+  winSub: { color: '#FFFFFF', fontSize: 14, marginBottom: 22 },
+  winButton: { flexGrow: 0 },
 });

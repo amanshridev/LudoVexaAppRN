@@ -7,25 +7,19 @@ import {
   StatusBar,
   ScrollView,
   Linking,
-  Switch,
   Vibration,
   Share,
-  Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path, Rect, Circle } from 'react-native-svg';
 import ScreenHeader from '../components/ui/ScreenHeader';
 import { useTheme } from '../context/ThemeContext';
 import SoundManager from '../utils/SoundManager';
-import { checkAppUpdate, APP_VERSION } from '../components/AppUpdate/AppUpdateModal';
-import { AdService } from '../services';
-import { loadUserProfile, saveUserProfile } from '../utils/storage';
+import { APP_VERSION } from '../components/AppUpdate/AppUpdateModal';
+import { BannerAd, BannerAdSize, TestIds } from 'react-native-google-mobile-ads';
+import { AD_CONFIG } from '../services';
 
-// ============================================================================
-// CLEAN POLISHED SVG ICONS
-// ============================================================================
-
-const SoundIcon = ({ size = 18, color = '#38BDF8' }) => (
+const SoundIcon = ({ size = 22, color = '#38BDF8' }) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
     <Path
       d="M11 5L6 9H2v6h4l5 4V5z"
@@ -43,7 +37,7 @@ const SoundIcon = ({ size = 18, color = '#38BDF8' }) => (
   </Svg>
 );
 
-const MuteIcon = ({ size = 18, color = '#64748B' }) => (
+const MuteIcon = ({ size = 22, color = '#64748B' }) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
     <Path
       d="M11 5L6 9H2v6h4l5 4V5z"
@@ -61,19 +55,11 @@ const MuteIcon = ({ size = 18, color = '#64748B' }) => (
   </Svg>
 );
 
-const VibrationIcon = ({ size = 18, color = '#A855F7' }) => (
+const VibrationIcon = ({ size = 22, color = '#38BDF8' }) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-    <Rect
-      x="7"
-      y="3"
-      width="10"
-      height="18"
-      rx="3"
-      stroke={color}
-      strokeWidth={2}
-    />
+    <Rect x="7" y="3" width="10" height="18" rx="3" stroke={color} strokeWidth={2} />
     <Path
-      d="M11 18h2M2 9v6M22 9v6M4 6.5v11M20 6.5v11"
+      d="M11 18h2M2 9v6M22 9v6"
       stroke={color}
       strokeWidth={2}
       strokeLinecap="round"
@@ -81,340 +67,177 @@ const VibrationIcon = ({ size = 18, color = '#A855F7' }) => (
   </Svg>
 );
 
-const BotIcon = ({ size = 18, color = '#EC4899' }) => (
+const ShareLinkIcon = ({ size = 20, color = '#38BDF8' }) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-    <Rect
-      x="3"
-      y="9"
-      width="18"
-      height="12"
-      rx="3"
-      stroke={color}
-      strokeWidth={2}
-    />
-    <Path
-      d="M12 3v6M9 3h6M8 14h.01M16 14h.01M9 17h6"
-      stroke={color}
-      strokeWidth={2}
-      strokeLinecap="round"
-    />
+    <Circle cx="18" cy="5" r="3" stroke={color} strokeWidth={1.9} />
+    <Circle cx="6" cy="12" r="3" stroke={color} strokeWidth={1.9} />
+    <Circle cx="18" cy="19" r="3" stroke={color} strokeWidth={1.9} />
+    <Path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98" stroke={color} strokeWidth={1.9} />
   </Svg>
 );
 
-const TargetIcon = ({ size = 18, color = '#06B6D4' }) => (
-  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-    <Circle cx="12" cy="12" r="9" stroke={color} strokeWidth={2} />
-    <Path d="M12 7v10M7 12h10" stroke={color} strokeWidth={2} strokeLinecap="round" />
-    <Circle cx="12" cy="12" r="2.5" fill={color} />
-  </Svg>
-);
-
-const StarShieldIcon = ({ size = 18, color = '#8B5CF6' }) => (
-  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-    <Path
-      d="M12 2l2.6 5.8 6.4.7-4.8 4.3 1.4 6.2-5.6-3.3-5.6 3.3 1.4-6.2-4.8-4.3 6.4-.7L12 2z"
-      stroke={color}
-      strokeWidth={2}
-      strokeLinejoin="round"
-    />
-  </Svg>
-);
-
-const LightningIcon = ({ size = 18, color = '#F59E0B' }) => (
-  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-    <Path
-      d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"
-      stroke={color}
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </Svg>
-);
-
-const PaletteIcon = ({ size = 18, color = '#10B981' }) => (
-  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-    <Path
-      d="M12 2C6.48 2 2 6.48 2 12c0 2.85 1.2 5.41 3.12 7.19.78.72 1.88 1.11 2.94.91.73-.14 1.44-.7 1.44-1.55 0-.58-.23-1.12-.55-1.57-.45-.64-.72-1.42-.72-2.28 0-1.93 1.57-3.5 3.5-3.5h1.27c3.31 0 6-2.69 6-6 0-4.42-3.58-8-8-8z"
-      stroke={color}
-      strokeWidth={2}
-    />
-    <Circle cx="7.5" cy="9.5" r="1.5" fill="#EF4444" />
-    <Circle cx="12" cy="6.5" r="1.5" fill="#10B981" />
-    <Circle cx="16.5" cy="9.5" r="1.5" fill="#F59E0B" />
-  </Svg>
-);
-
-const SparkleIcon = ({ size = 18, color = '#F59E0B' }) => (
-  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-    <Path
-      d="M12 2L14.4 8.6L21 11L14.4 13.4L12 20L9.6 13.4L3 11L9.6 8.6L12 2Z"
-      stroke={color}
-      strokeWidth={2}
-      strokeLinejoin="round"
-    />
-  </Svg>
-);
-
-const ShieldLockIcon = ({ size = 18, color = '#6366F1' }) => (
-  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-    <Path
-      d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"
-      stroke={color}
-      strokeWidth={2}
-      strokeLinejoin="round"
-    />
-    <Path
-      d="M9 12l2 2 4-4"
-      stroke={color}
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </Svg>
-);
-
-const ShareLinkIcon = ({ size = 18, color = '#0284C7' }) => (
-  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-    <Circle cx="18" cy="5" r="3" stroke={color} strokeWidth={2} />
-    <Circle cx="6" cy="12" r="3" stroke={color} strokeWidth={2} />
-    <Circle cx="18" cy="19" r="3" stroke={color} strokeWidth={2} />
-    <Path
-      d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"
-      stroke={color}
-      strokeWidth={2}
-    />
-  </Svg>
-);
-
-const StarReviewIcon = ({ size = 18, color = '#EAB308' }) => (
+const StarReviewIcon = ({ size = 20, color = '#FBBF24' }) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
     <Path
       d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"
       stroke={color}
-      strokeWidth={2}
-      strokeLinejoin="round"
-    />
-  </Svg>
-);
-
-const AppUpdateIcon = ({ size = 18, color = '#14B8A6' }) => (
-  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-    <Path
-      d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.19"
-      stroke={color}
-      strokeWidth={2}
+      strokeWidth={1.9}
       strokeLinecap="round"
       strokeLinejoin="round"
     />
   </Svg>
 );
 
-const ChevronRightIcon = ({ size = 16, color = '#64748B' }) => (
+const ShieldLockIcon = ({ size = 20, color = '#94A3B8' }) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
     <Path
-      d="M9 18l6-6-6-6"
+      d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"
       stroke={color}
-      strokeWidth={2}
+      strokeWidth={1.9}
       strokeLinecap="round"
       strokeLinejoin="round"
     />
   </Svg>
 );
 
-// ============================================================================
-// MAIN COMPONENT: SettingsScreen
-// ============================================================================
+const MiniMascotGlyph = ({ id, color }) => {
+  if (id === 'dog') {
+    return (
+      <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
+        <Path d="M6 7l-2 5c0 1.5 1 2.5 2.2 2.5M18 7l2 5c0 1.5-1 2.5-2.2 2.5" stroke={color} strokeWidth={1.9} strokeLinecap="round" />
+        <Circle cx="12" cy="13" r="6" stroke={color} strokeWidth={1.9} />
+        <Circle cx="10" cy="12" r="1" fill={color} />
+        <Circle cx="14" cy="12" r="1" fill={color} />
+        <Circle cx="12" cy="14.5" r="1.1" fill={color} />
+      </Svg>
+    );
+  }
+  if (id === 'cat') {
+    return (
+      <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
+        <Path d="M6 11V5l4 3h4l4-3v6a6 6 0 1 1-12 0z" stroke={color} strokeWidth={1.9} strokeLinejoin="round" />
+        <Circle cx="10" cy="13" r="1" fill={color} />
+        <Circle cx="14" cy="13" r="1" fill={color} />
+      </Svg>
+    );
+  }
+  if (id === 'lion') {
+    return (
+      <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
+        <Circle cx="12" cy="12" r="8" stroke={color} strokeWidth={1.8} strokeDasharray="3 2" />
+        <Circle cx="12" cy="12" r="4.5" stroke={color} strokeWidth={1.8} />
+      </Svg>
+    );
+  }
+  return (
+    <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
+      <Circle cx="12" cy="12" r="7" stroke={color} strokeWidth={1.9} />
+      <Path d="M7.5 16.5l9-9" stroke={color} strokeWidth={1.9} strokeLinecap="round" />
+    </Svg>
+  );
+};
 
-export default function SettingsScreen({ onNavigate, onBack }) {
+const MASCOT_OPTIONS = [
+  { id: 'dog', label: 'Dog' },
+  { id: 'cat', label: 'Cat' },
+  { id: 'lion', label: 'Lion' },
+  { id: 'off', label: 'None' },
+];
+
+const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.LudoVexaApp';
+
+export default function SettingsScreen({ onBack, onNavigate }) {
   const {
     appTheme,
     ludoTheme,
     ludoThemeId,
-    appColor,
+    ludoThemesList,
     settings,
     updateSettings,
-    themesList,
-    ludoThemesList,
   } = useTheme();
 
-  // Sound & Haptics
   const isSoundOn = settings.sound !== false;
   const isHapticsOn = settings.haptics !== false;
-
-  // Gameplay Settings
-  const aiDifficulty = settings.aiDifficulty || 'medium';
-  const showHints = settings.showMovementHints !== false;
-  const showSafeSpots = settings.showSafeSpots !== false;
-  const isTurbo = settings.turboMode === true;
-
-  // Active theme details
-  const currentAppColor =
-    themesList?.find((t) => t.id === (settings.appColor || appColor || 'ocean')) ||
-    themesList?.[0] || { name: 'Ocean Blue', primary: '#0284C7' };
+  const isShowAdsOn = settings.showAds !== false;
+  const centerMascot = settings.centerMascot || 'dog';
 
   const currentLudoTheme =
     ludoTheme ||
     ludoThemesList?.find((t) => t.id === (settings.ludoTheme || ludoThemeId || 'classic')) ||
-    ludoThemesList?.[0] || { name: 'Classic Royal', colors: ['#238838', '#DDA715', '#2255A4', '#D92525'] };
+    ludoThemesList?.[0] || {
+      name: 'Classic Royal',
+      colors: ['#238838', '#DDA715', '#2255A4', '#D92525'],
+      boardBg: '#F5E6C8',
+    };
 
   const themeColors = currentLudoTheme.colors || ['#238838', '#DDA715', '#2255A4', '#D92525'];
+  const miniBoardBg = currentLudoTheme.boardBg || '#1E2646';
 
-  // --------------------------------------------------------------------------
-  // ACTIONS & HANDLERS
-  // --------------------------------------------------------------------------
-
-  const handleToggleSound = (val) => {
+  const playTapFeedback = (hapticMs = 20) => {
     try {
-      updateSettings({ sound: val });
-      SoundManager.setMuted(!val);
-      if (val) {
+      if (isSoundOn) {
+        SoundManager.play('buttonTap');
+      }
+      if (isHapticsOn) {
+        Vibration.vibrate(hapticMs);
+      }
+    } catch (_) {}
+  };
+
+  const handleToggleSound = () => {
+    const next = !isSoundOn;
+    try {
+      updateSettings({ sound: next });
+      SoundManager.setMuted(!next);
+      if (next) {
         SoundManager.play('buttonTap');
       }
       if (isHapticsOn) {
         Vibration.vibrate(20);
       }
-    } catch (_) { }
+    } catch (_) {}
   };
 
-  const handleToggleHaptics = (val) => {
+  const handleToggleHaptics = () => {
+    const next = !isHapticsOn;
     try {
-      updateSettings({ haptics: val });
-      if (val) {
+      updateSettings({ haptics: next });
+      if (next) {
         Vibration.vibrate(30);
       }
       if (isSoundOn) {
         SoundManager.play('buttonTap');
       }
-    } catch (_) { }
+    } catch (_) {}
   };
 
-  const handleSelectDifficulty = (level) => {
-    try {
-      updateSettings({ aiDifficulty: level });
-      if (isSoundOn) {
-        SoundManager.play('buttonTap');
-      }
-      if (isHapticsOn) {
-        Vibration.vibrate(20);
-      }
-    } catch (_) { }
+  const handleSelectCenterMascot = (mascotId) => {
+    updateSettings({ centerMascot: mascotId });
+    playTapFeedback(20);
   };
-
-  const handleToggleHints = (val) => {
-    try {
-      updateSettings({ showMovementHints: val });
-      if (isSoundOn) {
-        SoundManager.play('buttonTap');
-      }
-      if (isHapticsOn) {
-        Vibration.vibrate(20);
-      }
-    } catch (_) { }
-  };
-
-  const handleToggleSafeSpots = (val) => {
-    try {
-      updateSettings({ showSafeSpots: val });
-      if (isSoundOn) {
-        SoundManager.play('buttonTap');
-      }
-      if (isHapticsOn) {
-        Vibration.vibrate(20);
-      }
-    } catch (_) { }
-  };
-
-  const handleToggleTurbo = (val) => {
-    try {
-      updateSettings({ turboMode: val });
-      if (isSoundOn) {
-        SoundManager.play('buttonTap');
-      }
-      if (isHapticsOn) {
-        Vibration.vibrate(20);
-      }
-    } catch (_) { }
-  };
-
-  const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.LudoVexaApp';
 
   const handleShareApp = async () => {
+    playTapFeedback(25);
     try {
-      if (isSoundOn) {
-        SoundManager.play('buttonTap');
-      }
-      if (isHapticsOn) {
-        Vibration.vibrate(25);
-      }
       await Share.share({
-        title: 'Play Ludo Vexa!',
-        message: `🎲 Hey! Let's play Ludo together on Ludo Vexa! Download now on Google Play:\n${PLAY_STORE_URL}`,
-        url: PLAY_STORE_URL,
+        message: `Let's play Ludo Vexa together! Download now: ${PLAY_STORE_URL}`,
       });
-    } catch (_) { }
+    } catch (_) {}
   };
 
-  const handleOpenPlayStore = async () => {
-    try {
-      if (isSoundOn) {
-        SoundManager.play('buttonTap');
-      }
-      if (isHapticsOn) {
-        Vibration.vibrate(25);
-      }
-      await Linking.openURL(PLAY_STORE_URL);
-    } catch (_) { }
+  const handleOpenPlayStore = () => {
+    playTapFeedback(25);
+    Linking.openURL(PLAY_STORE_URL).catch(() => {});
   };
 
-  const handleResetSettings = () => {
-    if (isSoundOn) {
-      SoundManager.play('buttonTap');
-    }
-    Alert.alert(
-      'Reset Settings',
-      'Restore all audio, game rules, and appearance preferences to defaults?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Reset to Defaults',
-          style: 'destructive',
-          onPress: () => {
-            updateSettings({
-              sound: true,
-              haptics: true,
-              ludoTheme: 'classic',
-              appColor: 'ocean',
-              aiDifficulty: 'medium',
-              showMovementHints: true,
-              showSafeSpots: true,
-              turboMode: false,
-            });
-            SoundManager.setMuted(false);
-            if (isHapticsOn) {
-              Vibration.vibrate(40);
-            }
-          },
-        },
-      ]
-    );
-  };
-
-  const difficultyLevels = [
-    { id: 'easy', label: 'Easy' },
-    { id: 'medium', label: 'Medium' },
-    { id: 'hard', label: 'Hard' },
-  ];
-
-  const cardBg = appTheme.colors.surface;
-  const primaryColor = appTheme.colors.primary;
+  const surface = appTheme.colors.surface;
+  const primary = appTheme.colors.primary;
   const textColor = appTheme.colors.text;
   const subtextColor = appTheme.colors.secondaryText || '#94A3B8';
-  const dividerColor = 'rgba(255, 255, 255, 0.06)';
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: appTheme.colors.background }]}>
-      <StatusBar barStyle="light-content" backgroundColor={appTheme.colors.surface} />
+      <StatusBar barStyle="light-content" backgroundColor={surface} />
       <ScreenHeader title="Settings" onBack={onBack} />
 
       <ScrollView
@@ -422,250 +245,210 @@ export default function SettingsScreen({ onNavigate, onBack }) {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* ============================================================== */}
-        {/* 1. AUDIO & HAPTICS */}
-        {/* ============================================================== */}
-
-
-        {/* ============================================================== */}
-        {/* 2. GAMEPLAY & BOT SETTINGS */}
-        {/* ============================================================== */}
-
-        {/* ============================================================== */}
-        {/* 3. APPEARANCE */}
-        {/* ============================================================== */}
-        <View style={styles.section}>
-          <Text style={styles.sectionHeader}>APPEARANCE</Text>
-
-          <View style={[styles.card, { backgroundColor: cardBg }]}>
-            {/* Ludo Board Theme */}
-            <TouchableOpacity
-              activeOpacity={0.65}
-              style={styles.navRow}
-              onPress={() => {
-                try {
-                  if (isSoundOn) SoundManager.play('buttonTap');
-                  if (isHapticsOn) Vibration.vibrate(20);
-                } catch (_) { }
-                AdService.showInterstitialAd(() => {
-                  onNavigate?.('theme');
-                });
-              }}
-            >
-              <View style={[styles.iconBox, styles.paletteIconBg]}>
-                <PaletteIcon size={18} color="#34D399" />
-              </View>
-              <View style={styles.rowContent}>
-                <Text style={[styles.rowTitle, { color: textColor }]}>Board Theme</Text>
-                <Text style={[styles.rowSubtitle, { color: subtextColor }]}>
-                  {currentLudoTheme.name || 'Classic'}
-                </Text>
-              </View>
-              <View style={styles.navRight}>
-                <View style={styles.themePill}>
-                  {themeColors.slice(0, 4).map((c, idx) => (
-                    <View
-                      key={idx}
-                      style={[
-                        styles.themeColorDot,
-                        {
-                          backgroundColor: c,
-                          zIndex: 4 - idx,
-                        },
-                        idx > 0 && styles.overlappingDot,
-                      ]}
-                    />
-                  ))}
-                </View>
-                <ChevronRightIcon size={16} color={subtextColor} />
-              </View>
-            </TouchableOpacity>
-
-            <View style={[styles.divider, { backgroundColor: dividerColor }]} />
-
-            {/* App Accent Color */}
-            {/* <TouchableOpacity
-              activeOpacity={0.65}
-              style={styles.navRow}
-              onPress={() => {
-                try {
-                  if (isSoundOn) SoundManager.play('buttonTap');
-                  if (isHapticsOn) Vibration.vibrate(20);
-                } catch (_) { }
-                AdService.showInterstitialAd(() => {
-                  onNavigate?.('appColor');
-                });
-              }}
-            >
-              <View style={[styles.iconBox, styles.turboIconBg]}>
-                <SparkleIcon size={18} color="#FBBF24" />
-              </View>
-              <View style={styles.rowContent}>
-                <Text style={[styles.rowTitle, { color: textColor }]}>Accent Color</Text>
-                <Text style={[styles.rowSubtitle, { color: subtextColor }]}>
-                  {currentAppColor.name || 'Ocean Blue'}
-                </Text>
-              </View>
-              <View style={styles.navRight}>
-                <View
-                  style={[
-                    styles.accentCircle,
-                    {
-                      backgroundColor: currentAppColor.primary || primaryColor,
-                    },
-                  ]}
-                />
-                <ChevronRightIcon size={16} color={subtextColor} />
-              </View>
-            </TouchableOpacity> */}
-          </View>
-        </View>
-        <View style={styles.section}>
-          <Text style={styles.sectionHeader}>SOUND & VIBRATION</Text>
-
-          <View style={[styles.card, { backgroundColor: cardBg }]}>
-            {/* Sound FX */}
-            <View style={styles.row}>
-              <View style={[styles.iconBox, styles.soundIconBg]}>
+        {/* 2-Column Tactile Audio & Haptics Tiles */}
+        <View style={styles.toggleGrid}>
+          <TouchableOpacity
+            activeOpacity={0.78}
+            onPress={handleToggleSound}
+            style={[
+              styles.toggleTile,
+              {
+                backgroundColor: isSoundOn ? `${primary}14` : surface,
+                borderColor: isSoundOn ? primary : 'rgba(255,255,255,0.08)',
+              },
+            ]}
+          >
+            <View style={styles.tileTopRow}>
+              <View
+                style={[
+                  styles.tileIconBadge,
+                  { backgroundColor: isSoundOn ? `${primary}24` : 'rgba(255,255,255,0.06)' },
+                ]}
+              >
                 {isSoundOn ? (
-                  <SoundIcon size={18} color="#38BDF8" />
+                  <SoundIcon size={20} color={primary} />
                 ) : (
-                  <MuteIcon size={18} color="#64748B" />
+                  <MuteIcon size={20} color={subtextColor} />
                 )}
               </View>
-              <View style={styles.rowContent}>
-                <Text style={[styles.rowTitle, { color: textColor }]}>Sound Effects</Text>
-                <Text style={[styles.rowSubtitle, { color: subtextColor }]}>
-                  Dice roll, movements & captures
+              <View
+                style={[
+                  styles.statusBadge,
+                  { backgroundColor: isSoundOn ? primary : 'rgba(255,255,255,0.08)' },
+                ]}
+              >
+                <Text style={[styles.statusBadgeText, { color: isSoundOn ? '#FFFFFF' : subtextColor }]}>
+                  {isSoundOn ? 'ON' : 'OFF'}
                 </Text>
               </View>
-              <Switch
-                value={isSoundOn}
-                onValueChange={handleToggleSound}
-                trackColor={{ false: '#1E293B', true: primaryColor }}
-                thumbColor="#FFFFFF"
-              />
+            </View>
+            <Text style={[styles.tileTitle, { color: textColor }]}>Sound FX</Text>
+            <Text style={[styles.tileSub, { color: subtextColor }]}>Dice & moves</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            activeOpacity={0.78}
+            onPress={handleToggleHaptics}
+            style={[
+              styles.toggleTile,
+              {
+                backgroundColor: isHapticsOn ? `${primary}14` : surface,
+                borderColor: isHapticsOn ? primary : 'rgba(255,255,255,0.08)',
+              },
+            ]}
+          >
+            <View style={styles.tileTopRow}>
+              <View
+                style={[
+                  styles.tileIconBadge,
+                  { backgroundColor: isHapticsOn ? `${primary}24` : 'rgba(255,255,255,0.06)' },
+                ]}
+              >
+                <VibrationIcon size={20} color={isHapticsOn ? primary : subtextColor} />
+              </View>
+              <View
+                style={[
+                  styles.statusBadge,
+                  { backgroundColor: isHapticsOn ? primary : 'rgba(255,255,255,0.08)' },
+                ]}
+              >
+                <Text style={[styles.statusBadgeText, { color: isHapticsOn ? '#FFFFFF' : subtextColor }]}>
+                  {isHapticsOn ? 'ON' : 'OFF'}
+                </Text>
+              </View>
+            </View>
+            <Text style={[styles.tileTitle, { color: textColor }]}>Vibration</Text>
+            <Text style={[styles.tileSub, { color: subtextColor }]}>Turn haptics</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Board Theme Card with 2x2 Mini Board Swatch */}
+        <View style={[styles.panel, { backgroundColor: surface }]}>
+          <View style={styles.themeRow}>
+            <View style={[styles.miniBoard, { backgroundColor: miniBoardBg }]}>
+              <View style={styles.miniRow}>
+                <View style={[styles.miniQuad, { backgroundColor: themeColors[0] }]} />
+                <View style={[styles.miniQuad, { backgroundColor: themeColors[1] }]} />
+              </View>
+              <View style={styles.miniRow}>
+                <View style={[styles.miniQuad, { backgroundColor: themeColors[3] }]} />
+                <View style={[styles.miniQuad, { backgroundColor: themeColors[2] }]} />
+              </View>
             </View>
 
-            <View style={[styles.divider, { backgroundColor: dividerColor }]} />
+            <View style={styles.themeInfo}>
+              <Text style={[styles.panelLabel, { color: subtextColor }]}>Board Theme</Text>
+              <Text style={[styles.themeName, { color: textColor }]} numberOfLines={1}>
+                {currentLudoTheme.name || 'Classic'}
+              </Text>
+            </View>
 
-            {/* Haptics */}
-            <View style={styles.row}>
-              <View style={[styles.iconBox, styles.vibrateIconBg]}>
-                <VibrationIcon size={18} color="#C084FC" />
-              </View>
-              <View style={styles.rowContent}>
-                <Text style={[styles.rowTitle, { color: textColor }]}>Vibration Feedback</Text>
-                <Text style={[styles.rowSubtitle, { color: subtextColor }]}>
-                  Haptic taps on moves & turns
-                </Text>
-              </View>
-              <Switch
-                value={isHapticsOn}
-                onValueChange={handleToggleHaptics}
-                trackColor={{ false: '#1E293B', true: primaryColor }}
-                thumbColor="#FFFFFF"
-              />
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => {
+                playTapFeedback(20);
+                onNavigate?.('theme');
+              }}
+              style={[styles.changeBtn, { backgroundColor: primary }]}
+            >
+              <Text style={styles.changeBtnText}>Change</Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.panelDivider} />
+
+          {/* Center Mascot Selector */}
+          <View style={styles.mascotBlock}>
+            <View style={styles.mascotHeader}>
+              <Text style={[styles.panelLabel, { color: subtextColor }]}>Center Home Mascot</Text>
+            </View>
+            <View style={styles.mascotRow}>
+              {MASCOT_OPTIONS.map((opt) => {
+                const active = centerMascot === opt.id;
+                const glyphColor = active ? '#FFFFFF' : subtextColor;
+                return (
+                  <TouchableOpacity
+                    key={opt.id}
+                    activeOpacity={0.78}
+                    onPress={() => handleSelectCenterMascot(opt.id)}
+                    style={[
+                      styles.mascotChip,
+                      {
+                        backgroundColor: active ? primary : 'rgba(255,255,255,0.04)',
+                        borderColor: active ? primary : 'rgba(255,255,255,0.09)',
+                      },
+                    ]}
+                  >
+                    <MiniMascotGlyph id={opt.id} color={glyphColor} />
+                    <Text style={[styles.mascotChipText, { color: glyphColor }]}>
+                      {opt.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
             </View>
           </View>
         </View>
-        {/* ============================================================== */}
-        {/* 4. PRIVACY & MORE */}
-        {/* ============================================================== */}
-        <View style={styles.section}>
-          <Text style={styles.sectionHeader}>ABOUT & SUPPORT</Text>
 
-          <View style={[styles.card, { backgroundColor: cardBg }]}>
-            {/* Privacy */}
+        {/* Compact 3-Button Action Bar */}
+        <View style={styles.actionGrid}>
+          <TouchableOpacity
+            activeOpacity={0.75}
+            onPress={handleShareApp}
+            style={[styles.actionBtn, { backgroundColor: surface }]}
+          >
+            <View style={[styles.actionIconCircle, { backgroundColor: 'rgba(56, 189, 248, 0.14)' }]}>
+              <ShareLinkIcon size={18} color="#38BDF8" />
+            </View>
+            <Text style={[styles.actionLabel, { color: textColor }]}>Share</Text>
+          </TouchableOpacity>
 
+          <TouchableOpacity
+            activeOpacity={0.75}
+            onPress={handleOpenPlayStore}
+            style={[styles.actionBtn, { backgroundColor: surface }]}
+          >
+            <View style={[styles.actionIconCircle, { backgroundColor: 'rgba(251, 191, 36, 0.14)' }]}>
+              <StarReviewIcon size={18} color="#FBBF24" />
+            </View>
+            <Text style={[styles.actionLabel, { color: textColor }]}>Rate Us</Text>
+          </TouchableOpacity>
 
-            <View style={[styles.divider, { backgroundColor: dividerColor }]} />
-
-            {/* Share */}
-            <TouchableOpacity
-              activeOpacity={0.65}
-              style={styles.navRow}
-              onPress={handleShareApp}
-            >
-              <View style={[styles.iconBox, styles.shareIconBg]}>
-                <ShareLinkIcon size={18} color="#38BDF8" />
-              </View>
-              <View style={styles.rowContent}>
-                <Text style={[styles.rowTitle, { color: textColor }]}>Share with Friends</Text>
-                <Text style={[styles.rowSubtitle, { color: subtextColor }]}>
-                  Invite friends to play Ludo Vexa
-                </Text>
-              </View>
-              <ChevronRightIcon size={16} color={subtextColor} />
-            </TouchableOpacity>
-
-            <View style={[styles.divider, { backgroundColor: dividerColor }]} />
-
-            {/* Rate App */}
-            <TouchableOpacity
-              activeOpacity={0.65}
-              style={styles.navRow}
-              onPress={handleOpenPlayStore}
-            >
-              <View style={[styles.iconBox, styles.rateIconBg]}>
-                <StarReviewIcon size={18} color="#FACC15" />
-              </View>
-              <View style={styles.rowContent}>
-                <Text style={[styles.rowTitle, { color: textColor }]}>Rate on Google Play</Text>
-                <Text style={[styles.rowSubtitle, { color: subtextColor }]}>
-                  Leave a rating & review
-                </Text>
-              </View>
-              <ChevronRightIcon size={16} color={subtextColor} />
-            </TouchableOpacity>
-
-            <View style={[styles.divider, { backgroundColor: dividerColor }]} />
-
-            {/* App Updates */}
-
-            <TouchableOpacity
-              activeOpacity={0.65}
-              style={styles.navRow}
-              onPress={() => onNavigate?.('privacySettings')}
-            >
-              <View style={[styles.iconBox, styles.privacyIconBg]}>
-                <ShieldLockIcon size={18} color="#818CF8" />
-              </View>
-              <View style={styles.rowContent}>
-                <Text style={[styles.rowTitle, { color: textColor }]}>Privacy Policy</Text>
-                <Text style={[styles.rowSubtitle, { color: subtextColor }]}>
-                  Data usage and permissions
-                </Text>
-              </View>
-              <ChevronRightIcon size={16} color={subtextColor} />
-            </TouchableOpacity>
-
-            {/* Watch Video for Free Reward */}
-
-          </View>
+          <TouchableOpacity
+            activeOpacity={0.75}
+            onPress={() => {
+              playTapFeedback(20);
+              onNavigate?.('privacySettings');
+            }}
+            style={[styles.actionBtn, { backgroundColor: surface }]}
+          >
+            <View style={[styles.actionIconCircle, { backgroundColor: 'rgba(148, 163, 184, 0.14)' }]}>
+              <ShieldLockIcon size={18} color={subtextColor} />
+            </View>
+            <Text style={[styles.actionLabel, { color: textColor }]}>Privacy</Text>
+          </TouchableOpacity>
         </View>
 
-        {/* ============================================================== */}
-        {/* 5. RESET PREFERENCES */}
-        {/* ============================================================== */}
-        <TouchableOpacity
-          activeOpacity={0.7}
-          onPress={handleResetSettings}
-          style={styles.resetRow}
-        >
-          <Text style={styles.resetText}>Restore Default Settings</Text>
-        </TouchableOpacity>
-
-        {/* Footer */}
-
+        <Text style={[styles.versionText, { color: subtextColor }]}>
+          Ludo Vexa v{APP_VERSION || '1.0'}
+        </Text>
       </ScrollView>
+
+      {isShowAdsOn && (
+        <View style={styles.bannerAdWrap}>
+          <BannerAd
+            unitId={__DEV__ ? TestIds.ADAPTIVE_BANNER : (AD_CONFIG.BANNER_ID || TestIds.ADAPTIVE_BANNER)}
+            size={BannerAdSize.ANCHORED_ADAPTIVE_BANNER}
+            requestOptions={{ requestNonPersonalizedAdsOnly: true }}
+            onAdFailedToLoad={(err) => {
+              console.log('[SettingsScreen] BannerAd failed to load:', err?.message || err);
+            }}
+          />
+        </View>
+      )}
     </SafeAreaView>
   );
 }
-
-// ============================================================================
-// STYLES
-// ============================================================================
 
 const styles = StyleSheet.create({
   container: {
@@ -677,208 +460,163 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: 16,
     paddingTop: 16,
-    paddingBottom: 36,
+    paddingBottom: 24,
+    gap: 14,
   },
-
-  // Sections
-  section: {
-    marginBottom: 20,
-  },
-  sectionHeader: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: 'white',
-    marginBottom: 8,
-    marginLeft: 6,
-    letterSpacing: 0.6,
-  },
-  card: {
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.05)',
-    overflow: 'hidden',
-  },
-
-  // Rows
-  row: {
+  toggleGrid: {
     flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 14,
+    gap: 12,
   },
-  navRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 13,
-    paddingHorizontal: 14,
-  },
-  iconBox: {
-    width: 34,
-    height: 34,
-    borderRadius: 9,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-  },
-  soundIconBg: {
-    backgroundColor: 'rgba(56, 189, 248, 0.12)',
-  },
-  vibrateIconBg: {
-    backgroundColor: 'rgba(168, 85, 247, 0.12)',
-  },
-  botIconBg: {
-    backgroundColor: 'rgba(236, 72, 153, 0.12)',
-  },
-  targetIconBg: {
-    backgroundColor: 'rgba(6, 182, 212, 0.12)',
-  },
-  starIconBg: {
-    backgroundColor: 'rgba(139, 92, 246, 0.12)',
-  },
-  turboIconBg: {
-    backgroundColor: 'rgba(245, 158, 11, 0.12)',
-  },
-  paletteIconBg: {
-    backgroundColor: 'rgba(16, 185, 129, 0.12)',
-  },
-  privacyIconBg: {
-    backgroundColor: 'rgba(99, 102, 241, 0.12)',
-  },
-  shareIconBg: {
-    backgroundColor: 'rgba(2, 132, 199, 0.12)',
-  },
-  rateIconBg: {
-    backgroundColor: 'rgba(234, 179, 8, 0.12)',
-  },
-  updateIconBg: {
-    backgroundColor: 'rgba(20, 184, 166, 0.12)',
-  },
-  rowContent: {
+  toggleTile: {
     flex: 1,
-    justifyContent: 'center',
-  },
-  rowTitle: {
-    fontSize: 14.5,
-    fontWeight: '600',
-    letterSpacing: -0.1,
-  },
-  rowSubtitle: {
-    fontSize: 11.5,
-    marginTop: 2,
-    letterSpacing: 0.1,
-  },
-  navRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  divider: {
-    height: StyleSheet.hairlineWidth,
-    marginLeft: 60,
-  },
-
-  // AI Difficulty Segment
-  difficultyContainer: {
+    borderRadius: 18,
+    borderWidth: 1.5,
     padding: 14,
   },
-  difficultyHeader: {
+  tileTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 10,
+    justifyContent: 'space-between',
+    marginBottom: 12,
   },
-  segmentTrack: {
-    flexDirection: 'row',
-    backgroundColor: 'rgba(0, 0, 0, 0.25)',
-    borderRadius: 9,
-    padding: 3,
-    gap: 4,
-  },
-  segmentTab: {
-    flex: 1,
+  tileIconBadge: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 7,
-    borderRadius: 7,
   },
-  segmentTabActive: {
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.2,
-    shadowRadius: 2,
-    elevation: 2,
+  statusBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
   },
-  segmentTabText: {
-    fontSize: 12.5,
-    letterSpacing: 0.1,
+  statusBadgeText: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    letterSpacing: 0.4,
   },
-  textActive: {
-    color: '#FFFFFF',
+  tileTitle: {
+    fontSize: 15,
     fontWeight: '700',
   },
-  textInactive: {
-    fontWeight: '500',
+  tileSub: {
+    fontSize: 11.5,
+    marginTop: 2,
   },
-
-  // Appearance previews
-  themePill: {
+  panel: {
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+    overflow: 'hidden',
+  },
+  themeRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 4,
-    paddingVertical: 2,
+    padding: 14,
   },
-  themeColorDot: {
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    borderWidth: 1.5,
-    borderColor: '#0F1E36',
+  miniBoard: {
+    width: 44,
+    height: 44,
+    borderRadius: 10,
+    padding: 4,
+    justifyContent: 'space-between',
+    marginRight: 12,
   },
-  overlappingDot: {
-    marginLeft: -4,
+  miniRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
   },
-  accentCircle: {
+  miniQuad: {
     width: 16,
     height: 16,
-    borderRadius: 8,
-    borderWidth: 1.5,
-    borderColor: '#FFFFFF',
+    borderRadius: 4,
   },
-
-  // Version Badge
-  badge: {
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 6,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+  themeInfo: {
+    flex: 1,
+    marginRight: 10,
   },
-  badgeText: {
-    fontSize: 11,
+  panelLabel: {
+    fontSize: 11.5,
     fontWeight: '600',
-    color: '#94A3B8',
   },
-
-  // Reset
-  resetRow: {
+  themeName: {
+    fontSize: 15.5,
+    fontWeight: '700',
+    marginTop: 2,
+  },
+  changeBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 10,
+  },
+  changeBtnText: {
+    color: '#FFFFFF',
+    fontSize: 12.5,
+    fontWeight: '700',
+  },
+  panelDivider: {
+    height: 1,
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+  },
+  mascotBlock: {
+    padding: 14,
+  },
+  mascotHeader: {
+    marginBottom: 10,
+  },
+  mascotRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  mascotChip: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 12,
+    gap: 4,
+  },
+  mascotChipText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+  },
+  actionGrid: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  actionBtn: {
+    flex: 1,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+    paddingVertical: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+  },
+  actionIconCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  actionLabel: {
+    fontSize: 12.5,
+    fontWeight: '600',
+  },
+  versionText: {
+    textAlign: 'center',
+    fontSize: 11.5,
+    fontWeight: '500',
+    opacity: 0.6,
     marginTop: 4,
-    marginBottom: 16,
   },
-  resetText: {
-    color: '#EF4444',
-    fontSize: 13,
-    fontWeight: '500',
-  },
-
-  // Footer
-  footer: {
+  bannerAdWrap: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingBottom: 8,
-  },
-  footerText: {
-    fontSize: 11,
-    fontWeight: '500',
+    paddingVertical: 4,
   },
 });

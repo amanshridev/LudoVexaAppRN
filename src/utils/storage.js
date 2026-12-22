@@ -29,6 +29,7 @@ export const DEFAULT_SETTINGS = {
   // Appearance
   ludoTheme: 'classic',
   appColor: 'ocean',
+  centerMascot: 'dog', // 'dog' | 'cat' | 'lion' | 'off'
   
   // Audio & Haptics
   sound: true,
@@ -66,6 +67,7 @@ export const DEFAULT_SETTINGS = {
   showStatsOnLeaderboard: true,
   allowDirectInvites: true,
   analytics: true,
+  showAds: true,
 };
 
 export async function loadPlayerStats() {

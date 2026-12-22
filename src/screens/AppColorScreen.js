@@ -57,14 +57,14 @@ export default function AppColorScreen({ onBack }) {
   const handleSelectColorCard = (colorId) => {
     try {
       SoundManager.play('buttonTap');
-    } catch (_) {}
+    } catch (_) { }
     setSelectedColorId(colorId);
   };
 
   const handleApplyColor = async (colorIdToApply) => {
     try {
       SoundManager.play('buttonTap');
-    } catch (_) {}
+    } catch (_) { }
     const targetId = colorIdToApply || selectedColorId;
     setSelectedColorId(targetId);
     await setAppColor(targetId);
@@ -198,7 +198,7 @@ export default function AppColorScreen({ onBack }) {
               onPress={() => {
                 try {
                   SoundManager.play('buttonTap');
-                } catch (_) {}
+                } catch (_) { }
                 setActiveTab(cat.id);
               }}
               style={[
@@ -294,10 +294,10 @@ export default function AppColorScreen({ onBack }) {
                         ? { backgroundColor: item.primary }
                         : isSelected
                           ? {
-                              backgroundColor: item.primary + '28',
-                              borderWidth: 1,
-                              borderColor: item.primary,
-                            }
+                            backgroundColor: item.primary + '28',
+                            borderWidth: 1,
+                            borderColor: item.primary,
+                          }
                           : { backgroundColor: item.card || 'rgba(255,255,255,0.08)' },
                     ]}
                   >
@@ -428,6 +428,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     paddingHorizontal: 12,
     paddingVertical: 10,
+
   },
   demoRow: {
     flexDirection: 'row',
@@ -501,9 +502,7 @@ const styles = StyleSheet.create({
   activeTabBtn: {
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 4,
-    elevation: 3,
+
   },
   tabBtnText: {
     fontSize: 12,
@@ -535,8 +534,7 @@ const styles = StyleSheet.create({
   selectedCard: {
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.35,
-    shadowRadius: 8,
-    elevation: 6,
+
   },
   cardTopStrip: {
     height: 26,
@@ -646,10 +644,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 11,
     borderRadius: 12,
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.3,
-    shadowRadius: 6,
-    elevation: 4,
+
   },
   saveApplyBtnText: {
     fontSize: 13.5,

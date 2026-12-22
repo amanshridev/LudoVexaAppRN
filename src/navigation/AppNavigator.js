@@ -129,7 +129,15 @@ export default function AppNavigator() {
     }
   }, [currentScreen]);
 
-  const handleGameOver = ({ winner, coinsWon, opponent }) => {
+  const handleExitHome = useCallback(() => {
+    setScreenStack(['welcome']);
+  }, []);
+
+  const handleOpenSettingsFromGame = useCallback(() => {
+    navigate('settings');
+  }, [navigate]);
+
+  const handleGameOver = useCallback(({ winner, coinsWon, opponent }) => {
     setGameResult({ winner, coinsWon, opponent });
     AnalyticsService.logEvent('game_over', {
       winner,
@@ -170,7 +178,7 @@ export default function AppNavigator() {
       });
     }
     navigate('gameResult');
-  };
+  }, [navigate]);
 
   // Render active screen
   const renderScreen = () => {
@@ -243,10 +251,8 @@ export default function AppNavigator() {
             gameOptions={gameOptions}
             settings={settings}
             isDarkMode={settings.theme === 'dark' || settings.theme === 'neon'}
-            onExitHome={() => {
-              setScreenStack(['welcome']);
-            }}
-            onOpenSettings={() => navigate('settings')}
+            onExitHome={handleExitHome}
+            onOpenSettings={handleOpenSettingsFromGame}
             onGameOver={handleGameOver}
           />
         </View>

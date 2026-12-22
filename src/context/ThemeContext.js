@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback, use
 import { THEME_LIST, buildSemanticTheme } from '../theme/colorThemes';
 import { LUDO_THEMES_LIST } from '../theme/colors';
 import { loadSettings, saveSettings, DEFAULT_SETTINGS } from '../utils/storage';
+import AdService from '../services/adService';
 
 const ThemeContext = createContext({
   appTheme: buildSemanticTheme('ocean'),
@@ -51,6 +52,10 @@ export function ThemeProvider({ children }) {
       return updated;
     });
   }, []);
+
+  useEffect(() => {
+    AdService.setAdsEnabled(settings.showAds !== false);
+  }, [settings.showAds]);
 
   const setAppColor = useCallback(async (colorId) => {
     if (!THEME_LIST.some((t) => t.id === colorId)) return;

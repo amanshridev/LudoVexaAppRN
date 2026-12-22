@@ -4,6 +4,7 @@ import mobileAds, {
   RewardedAd,
   AdEventType,
   RewardedAdEventType,
+  TestIds,
 } from 'react-native-google-mobile-ads';
 
 // Ad Unit IDs (Aapke original Real AdMob Unit IDs)
@@ -12,6 +13,7 @@ export const AD_CONFIG = {
   APP_OPEN_ID: 'ca-app-pub-6300754811006363/3671915919',
   REWARDED_ID: 'ca-app-pub-6300754811006363/6720751086',
   INTERSTITIAL_ID: 'ca-app-pub-6300754811006363/6218188201',
+  BANNER_ID: __DEV__ ? TestIds.ADAPTIVE_BANNER : TestIds.ADAPTIVE_BANNER, // Replace release value with your production Banner Unit ID
 };
 
 class AdServiceManager {
@@ -23,6 +25,15 @@ class AdServiceManager {
   private isAppOpenLoaded = false;
   private isInterstitialLoaded = false;
   private isRewardedLoaded = false;
+  private adsEnabled = true;
+
+  setAdsEnabled(enabled: boolean) {
+    this.adsEnabled = Boolean(enabled);
+  }
+
+  isAdsEnabled(): boolean {
+    return this.adsEnabled;
+  }
 
   async init() {
     if (this.isInitialized) return;
@@ -145,6 +156,10 @@ class AdServiceManager {
   }
 
   showInterstitialAd(onClose?: () => void) {
+    if (!this.adsEnabled) {
+      onClose?.();
+      return;
+    }
     if (this.interstitialAd && this.isInterstitialLoaded) {
       let closed = false;
       const handleClose = () => {

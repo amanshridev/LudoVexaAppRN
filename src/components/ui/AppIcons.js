@@ -572,3 +572,65 @@ export const ReplayIcon = ({ size = 20, color = '#FFFFFF' }) => (
     />
   </Svg>
 );
+
+export const SoundOnIcon = ({ size = 20, color = '#FFFFFF' }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M11 5L6 9H2v6h4l5 4V5z"
+      stroke={color}
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <Path
+      d="M15.54 8.46a5 5 0 010 7.07M18.6 5.4a9 9 0 010 13.2"
+      stroke={color}
+      strokeWidth={2}
+      strokeLinecap="round"
+    />
+  </Svg>
+);
+
+export const SoundOffIcon = ({ size = 20, color = '#94A3B8' }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M11 5L6 9H2v6h4l5 4V5z"
+      stroke={color}
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <Path
+      d="M22 9l-6 6M16 9l6 6"
+      stroke="#EF4444"
+      strokeWidth={2}
+      strokeLinecap="round"
+    />
+  </Svg>
+);
+
+export const SpinWheelIcon = ({ size = 18, color = '#FBBF24' }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Circle cx="12" cy="12" r="9" stroke={color} strokeWidth={2} />
+    <Circle cx="12" cy="12" r="2.5" fill={color} />
+    <Path
+      d="M12 3v6.5M12 14.5V21M3 12h6.5M14.5 12H21M5.64 5.64l4.6 4.6M13.76 13.76l4.6 4.6M18.36 5.64l-4.6 4.6M10.24 13.76l-4.6 4.6"
+      stroke={color}
+      strokeWidth={1.6}
+      strokeLinecap="round"
+    />
+  </Svg>
+);
+
+export const PawIcon = ({ size = 18, color = '#5CE1E6' }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Circle cx="7" cy="8.5" r="1.9" fill={color} />
+    <Circle cx="12" cy="6.5" r="1.9" fill={color} />
+    <Circle cx="17" cy="8.5" r="1.9" fill={color} />
+    <Circle cx="4.8" cy="13" r="1.7" fill={color} />
+    <Path
+      d="M12 11.5c-2.9 0-5.2 2.4-5.2 5 0 1.8 1.3 3 3 3 .9 0 1.5-.3 2.2-.3s1.3.3 2.2.3c1.7 0 3-1.2 3-3 0-2.6-2.3-5-5.2-5z"
+      fill={color}
+    />
+  </Svg>
+);

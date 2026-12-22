@@ -10,11 +10,13 @@ import {
 import Svg, {
   Polygon,
   Path,
+  Polyline,
 } from 'react-native-svg';
 import {
   GRID_SIZE,
   TRACK_COORDS,
   SAFE_INDICES,
+  HOME_STEP,
 } from '../../ludo/LudoConstants.js';
 import { getTokenCoordinates } from '../../ludo/LudoEngine.js';
 import { LUDO_THEMES_LIST } from '../../theme/colors.js';
@@ -184,6 +186,13 @@ export const THEME_PALETTES = {
     yellow: { base: '#FFE600', dark: '#A39300', path: '#FFE600', token: '#FFE600', goldRing: '#00A8FF' },
     blue: { base: '#00A8FF', dark: '#006599', path: '#00A8FF', token: '#00A8FF', goldRing: '#FF00A0' },
   },
+  dog_maze: {
+    boardBg: '#1E2646',
+    red: { base: '#EF4444', dark: '#B91C1C', path: '#4C1D2D', token: '#F87171', goldRing: '#FBBF24' },
+    green: { base: '#10B981', dark: '#047857', path: '#134E4A', token: '#34D399', goldRing: '#5CE1E6' },
+    yellow: { base: '#F59E0B', dark: '#B45309', path: '#453014', token: '#FBBF24', goldRing: '#5CE1E6' },
+    blue: { base: '#3B82F6', dark: '#1D4ED8', path: '#173463', token: '#60A5FA', goldRing: '#FBBF24' },
+  },
 };
 
 const THEME_STYLE_OVERRIDES = {
@@ -204,7 +213,92 @@ const THEME_STYLE_OVERRIDES = {
   sakura: { frameBorder: '#F472B6', cellBorder: '#FBCFE8', starColor: '#DB2777', boardRadius: 18 },
   dragon: { frameBorder: '#EF4444', cellBorder: 'rgba(239, 68, 68, 0.26)', starColor: '#FBBF24', boardRadius: 12 },
   magma_volcano: { frameBorder: '#FF3300', cellBorder: 'rgba(255, 51, 0, 0.26)', starColor: '#F59E0B', boardRadius: 12 },
+  dog_maze: { frameBorder: '#3B4C82', cellBorder: 'rgba(92, 225, 230, 0.18)', starColor: '#FBBF24', boardRadius: 16 },
 };
+
+const DIR_ENTRY_PT = {
+  right: '3,12',
+  left: '21,12',
+  down: '12,3',
+  up: '12,21',
+};
+
+const DIR_EXIT_PT = {
+  right: '20,12',
+  left: '4,12',
+  down: '12,20',
+  up: '12,4',
+};
+
+const DIR_HEAD_POINTS = {
+  right: '16,8.5 20.5,12 16,15.5',
+  left: '8,8.5 3.5,12 8,15.5',
+  down: '8.5,16 12,20.5 15.5,16',
+  up: '8.5,8 12,3.5 15.5,8',
+};
+
+const getStepDirection = (from, to) => {
+  const dr = to.r - from.r;
+  const dc = to.c - from.c;
+  if (Math.abs(dc) >= Math.abs(dr)) {
+    return dc >= 0 ? 'right' : 'left';
+  }
+  return dr >= 0 ? 'down' : 'up';
+};
+
+const RED_MAZE_ACCENT_INDICES = new Set([5, 18, 31, 44, 11, 24, 37, 50]);
+
+const MAZE_TRACK_MAP = (() => {
+  const map = {};
+  const len = TRACK_COORDS.length;
+  for (let i = 0; i < len; i++) {
+    const prev = TRACK_COORDS[(i - 1 + len) % len];
+    const curr = TRACK_COORDS[i];
+    const next = TRACK_COORDS[(i + 1) % len];
+    map[`${curr.r}_${curr.c}`] = {
+      inDir: getStepDirection(prev, curr),
+      outDir: getStepDirection(curr, next),
+      isRedAccent: RED_MAZE_ACCENT_INDICES.has(i),
+    };
+  }
+  return map;
+})();
+
+const MazeCellArrow = React.memo(function MazeCellArrow({
+  size,
+  inDir,
+  outDir,
+  color = '#5CE1E6',
+  opacity = 0.78,
+}) {
+  const pathD =
+    inDir === outDir
+      ? `M ${DIR_ENTRY_PT[inDir]} L ${DIR_EXIT_PT[outDir]}`
+      : `M ${DIR_ENTRY_PT[inDir]} Q 12,12 ${DIR_EXIT_PT[outDir]}`;
+
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" pointerEvents="none">
+      <Path
+        d={pathD}
+        fill="none"
+        stroke={color}
+        strokeWidth="2.3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        opacity={opacity}
+      />
+      <Polyline
+        points={DIR_HEAD_POINTS[outDir]}
+        fill="none"
+        stroke={color}
+        strokeWidth="2.3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        opacity={opacity}
+      />
+    </Svg>
+  );
+});
 
 export function getThemePalette(themeId) {
   const found = (LUDO_THEMES_LIST || []).find((t) => t.id === themeId);
@@ -330,12 +424,12 @@ const HomeBaseBox = React.memo(function HomeBaseBox({
   const whiteBoxSize = boxSize * 0.78;
   const isBottomPlayer = player === 'red' || player === 'blue';
 
-  const opacityAnim = React.useRef(new Animated.Value(previewMode || isActive ? 1 : 0.5)).current;
+  const opacityAnim = React.useRef(new Animated.Value(previewMode || isActive ? 1 : 0.88)).current;
   const pulseAnim = React.useRef(new Animated.Value(0.35)).current;
 
   React.useEffect(() => {
     Animated.timing(opacityAnim, {
-      toValue: previewMode || isActive ? 1 : 0.5,
+      toValue: previewMode || isActive ? 1 : 0.88,
       duration: 250,
       useNativeDriver: true,
     }).start();
@@ -487,6 +581,7 @@ function LudoBoardExact({
   theme = 'classic',
   isAnimating = false,
   previewMode = false,
+  centerMascot = 'dog',
 }) {
   const BOARD_BORDER = 4;
   const cellSize = boardSize > 0 ? (boardSize - BOARD_BORDER * 2) / 15 : 0;
@@ -518,6 +613,8 @@ function LudoBoardExact({
     return `Player ${playerNum}`;
   }, [state.activePlayers, state.userColor, state.isVsAi]);
 
+  const isDogMaze = theme === 'dog_maze';
+
   // Memoize static grid cells so 72 views are not recreated on every state change
   const gridCells = React.useMemo(() => {
     if (cellSize <= 0) return [];
@@ -533,32 +630,44 @@ function LudoBoardExact({
         let bgColor = palette.boardBg || '#FFFFFF';
         let borderColor = palette.cellBorder || '#64748B';
         let content = null;
+        let homeLaneDir = null;
+        let homeLaneColor = null;
 
         if (c === 7 && r >= 9 && r <= 13) {
           bgColor = palette.red.path;
+          homeLaneDir = 'up';
+          homeLaneColor = palette.red.token || '#FF3B5C';
         } else if (r === 7 && c >= 1 && c <= 5) {
           bgColor = palette.green.path;
+          homeLaneDir = 'right';
+          homeLaneColor = palette.green.token || '#10B981';
         } else if (c === 7 && r >= 1 && r <= 5) {
           bgColor = palette.yellow.path;
+          homeLaneDir = 'down';
+          homeLaneColor = palette.yellow.token || '#F59E0B';
         } else if (r === 7 && c >= 9 && c <= 13) {
           bgColor = palette.blue.path;
+          homeLaneDir = 'left';
+          homeLaneColor = palette.blue.token || '#38BDF8';
         }
 
         if (r === 6 && c === 1) {
           bgColor = palette.boardBg || '#FFFFFF';
-          borderColor = palette.green.path;
+          borderColor = isDogMaze ? palette.green.token : palette.green.path;
         } else if (r === 1 && c === 8) {
           bgColor = palette.boardBg || '#FFFFFF';
-          borderColor = palette.yellow.path;
+          borderColor = isDogMaze ? palette.yellow.token : palette.yellow.path;
         } else if (r === 8 && c === 13) {
           bgColor = palette.boardBg || '#FFFFFF';
-          borderColor = palette.blue.path;
+          borderColor = isDogMaze ? palette.blue.token : palette.blue.path;
         } else if (r === 13 && c === 6) {
           bgColor = palette.boardBg || '#FFFFFF';
-          borderColor = palette.red.path;
+          borderColor = isDogMaze ? palette.red.token : palette.red.path;
         }
 
         const cellKey = `${r}_${c}`;
+        const mazeInfo = isDogMaze ? MAZE_TRACK_MAP[cellKey] : null;
+
         if (SAFE_CELL_KEYS.has(cellKey)) {
           content = (
             <View style={styles.starBadgeContainer}>
@@ -575,33 +684,55 @@ function LudoBoardExact({
               </Text>
             </View>
           );
+        } else if (isDogMaze && homeLaneDir) {
+          content = (
+            <MazeCellArrow
+              size={cellSize * 0.86}
+              inDir={homeLaneDir}
+              outDir={homeLaneDir}
+              color={homeLaneColor}
+              opacity={0.75}
+            />
+          );
+        } else if (isDogMaze && mazeInfo) {
+          content = (
+            <MazeCellArrow
+              size={cellSize * 0.88}
+              inDir={mazeInfo.inDir}
+              outDir={mazeInfo.outDir}
+              color={mazeInfo.isRedAccent ? '#FF3B5C' : '#5CE1E6'}
+              opacity={mazeInfo.isRedAccent ? 0.92 : 0.78}
+            />
+          );
         }
 
-        const arrowSize = Math.max(10, Math.round(cellSize * 0.72));
-        if (r === 14 && c === 7) {
-          content = (
-            <Text style={[styles.entryArrowText, { color: palette.red.path, fontSize: arrowSize, bottom: 1 }]}>
-              ↑
-            </Text>
-          );
-        } else if (r === 7 && c === 0) {
-          content = (
-            <Text style={[styles.entryArrowText, { color: palette.green.path, fontSize: arrowSize }]}>
-              →
-            </Text>
-          );
-        } else if (r === 0 && c === 7) {
-          content = (
-            <Text style={[styles.entryArrowText, { color: palette.yellow.path, fontSize: arrowSize }]}>
-              ↓
-            </Text>
-          );
-        } else if (r === 7 && c === 14) {
-          content = (
-            <Text style={[styles.entryArrowText, { color: palette.blue.path, fontSize: arrowSize }]}>
-              ←
-            </Text>
-          );
+        if (!isDogMaze) {
+          const arrowSize = Math.max(10, Math.round(cellSize * 0.72));
+          if (r === 14 && c === 7) {
+            content = (
+              <Text style={[styles.entryArrowText, { color: palette.red.path, fontSize: arrowSize, bottom: 1 }]}>
+                ↑
+              </Text>
+            );
+          } else if (r === 7 && c === 0) {
+            content = (
+              <Text style={[styles.entryArrowText, { color: palette.green.path, fontSize: arrowSize }]}>
+                →
+              </Text>
+            );
+          } else if (r === 0 && c === 7) {
+            content = (
+              <Text style={[styles.entryArrowText, { color: palette.yellow.path, fontSize: arrowSize }]}>
+                ↓
+              </Text>
+            );
+          } else if (r === 7 && c === 14) {
+            content = (
+              <Text style={[styles.entryArrowText, { color: palette.blue.path, fontSize: arrowSize }]}>
+                ←
+              </Text>
+            );
+          }
         }
 
         cells.push(
@@ -627,7 +758,7 @@ function LudoBoardExact({
       }
     }
     return cells;
-  }, [cellSize, palette]);
+  }, [cellSize, palette, isDogMaze]);
 
   const renderActiveTokens = () => {
     if (cellSize <= 0) return null;
@@ -748,6 +879,16 @@ function LudoBoardExact({
     [state.tokens.red]
   );
 
+  const rescuedCount = React.useMemo(() => {
+    let count = 0;
+    (state.activePlayers || []).forEach((player) => {
+      (state.tokens[player] || []).forEach((t) => {
+        if (t.step >= HOME_STEP) count += 1;
+      });
+    });
+    return count;
+  }, [state.activePlayers, state.tokens]);
+
   return (
     <View
       pointerEvents={previewMode ? 'none' : 'auto'}
@@ -842,7 +983,13 @@ function LudoBoardExact({
             },
           ]}
         >
-          <CenterHome3D size={centerSize} theme={theme} palette={palette} />
+          <CenterHome3D
+            size={centerSize}
+            theme={theme}
+            palette={palette}
+            rescuedCount={rescuedCount}
+            centerMascot={centerMascot}
+          />
         </View>
       </View>
 

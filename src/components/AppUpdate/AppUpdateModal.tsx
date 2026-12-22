@@ -1,17 +1,16 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   Alert,
-  Animated,
-  Easing,
+  Image,
   Linking,
   Modal,
   Platform,
-  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import SpInAppUpdates, {
   IAUInstallStatus,
   IAUUpdateKind,
@@ -28,38 +27,11 @@ export const PLAY_STORE_MARKET_URL = `market://details?id=${APP_PACKAGE_ID}`;
 
 export type UpdateModalState = 'available' | 'downloading' | 'downloaded' | 'up_to_date';
 
-// Structured changelog for what's new and recent updates
+// Concise release notes shown in the update sheet
 export const RECENT_CHANGELOG = [
-  {
-    icon: '🎨',
-    title: 'Modern UI & Clean Board Themes',
-    description: 'Fresh minimal styling, vibrant player quadrants, and premium matte board designs.',
-    tag: 'Design',
-  },
-  {
-    icon: '⚡',
-    title: 'Smarter & Balanced Offline Bot AI',
-    description: 'Bots think realistically with competitive tactics, safe tile awareness, and smart token aggression.',
-    tag: 'Gameplay',
-  },
-  {
-    icon: '🎁',
-    title: 'Watch Ad Rewards & Spin Wheel',
-    description: 'Instant +250 free coin rewards with reliable fallback, and free daily bonus spins.',
-    tag: 'Rewards',
-  },
-  {
-    icon: '🛡️',
-    title: 'Privacy & Profile Controls',
-    description: 'Complete transparency over profile visibility, leaderboard status, and device cache management.',
-    tag: 'Privacy',
-  },
-  {
-    icon: '🚀',
-    title: 'Ultra-Smooth 60 FPS Performance',
-    description: 'Optimized dice physics, zero lag animations, and reduced battery consumption.',
-    tag: 'Engine',
-  },
+  { title: 'Refreshed board themes and corner player docks' },
+  { title: 'Improved offline bot AI and safe-tile logic' },
+  { title: 'Smoother token animations and lower battery usage' },
 ];
 
 export interface AppUpdateModalProps {
@@ -96,28 +68,6 @@ export default function AppUpdateModal({ autoCheck = true }: AppUpdateModalProps
   const [downloadProgress, setDownloadProgress] = useState<number>(0);
   const [downloadDetails, setDownloadDetails] = useState<string>('');
   const [isUpdating, setIsUpdating] = useState(false);
-
-  // Pulse animation for update icon
-  const pulseAnim = useRef(new Animated.Value(1)).current;
-
-  useEffect(() => {
-    Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulseAnim, {
-          toValue: 1.08,
-          duration: 900,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-        Animated.timing(pulseAnim, {
-          toValue: 1,
-          duration: 900,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-      ])
-    ).start();
-  }, [pulseAnim]);
 
   // Core update check implementation
   const performCheck = useCallback(async (isManual: boolean = false) => {
@@ -251,156 +201,129 @@ export default function AppUpdateModal({ autoCheck = true }: AppUpdateModalProps
   return (
     <Modal
       transparent
-      animationType="fade"
+      animationType="slide"
       visible={visible}
       onRequestClose={handleClose}
     >
       <View style={styles.overlay}>
-        <View style={styles.card}>
-          {/* Top Dismiss Button */}
-          <TouchableOpacity
-            style={styles.closeBtn}
-            onPress={handleClose}
-            activeOpacity={0.7}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-          >
-            <Text style={styles.closeText}>✕</Text>
-          </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.backdropTap}
+          activeOpacity={1}
+          onPress={handleClose}
+        />
 
-          {/* Glowing Animated Icon */}
-          <Animated.View
-            style={[
-              styles.iconWrap,
-              isUpToDate && styles.iconWrapSuccess,
-              { transform: [{ scale: pulseAnim }] },
-            ]}
-          >
-            <Text style={styles.iconEmoji}>
-              {isUpToDate ? '✨' : isDownloaded ? '🎉' : isDownloading ? '📥' : '🚀'}
-            </Text>
-          </Animated.View>
+        <SafeAreaView edges={['bottom']} style={styles.sheet}>
+          <View style={styles.handleBar} />
 
-          {/* Title */}
-          <Text style={styles.title}>
-            {isUpToDate
-              ? 'You’re on the Latest Version!'
-              : isDownloaded
-                ? 'Update Ready to Install!'
-                : isDownloading
-                  ? 'Downloading Update...'
-                  : 'New Update Available!'}
-          </Text>
-
-          {/* Version Pill Badges */}
-          <View style={styles.versionRow}>
-            <View style={styles.currentVersionBadge}>
-              <Text style={styles.versionLabel}>Installed: </Text>
-              <Text style={styles.versionValue}>v{APP_VERSION}</Text>
-            </View>
-            <View style={styles.statusBadge}>
-              <Text style={styles.statusBadgeText}>
-                {isUpToDate ? '✓ Up to Date' : isDownloaded ? '✓ Ready' : 'Latest Release'}
+          {/* App Identity Row */}
+          <View style={styles.appRow}>
+            <Image
+              source={require('../../assets/images/logo.png')}
+              style={styles.appLogo}
+              resizeMode="cover"
+            />
+            <View style={styles.appInfo}>
+              <Text style={styles.appName}>Ludo Vexa</Text>
+              <Text style={styles.versionText}>
+                {storeVersion && !isUpToDate
+                  ? `Version ${storeVersion} (Current: ${APP_VERSION})`
+                  : `Version ${APP_VERSION}`}
               </Text>
             </View>
           </View>
 
-          {/* Subtitle / Description */}
-          <Text style={styles.description}>
+          {/* Main Heading & Message */}
+          <Text style={styles.title}>
             {isUpToDate
-              ? 'Ludo Vexa is running smoothly on the latest build. Here is what has been updated and improved in this release:'
+              ? 'You’re up to date'
               : isDownloaded
-                ? 'The latest update has finished downloading. Restart now to apply new features and optimizations.'
+                ? 'Update ready to install'
                 : isDownloading
-                  ? 'Downloading update in background. You can keep rolling dice and playing while it finishes.'
-                  : 'A brand new version of Ludo Vexa is live on Google Play with new board styles, enhanced AI, and smoother gameplay.'}
+                  ? 'Downloading update...'
+                  : 'Update available'}
           </Text>
 
-          {/* Scrollable Changelog List (What's New) */}
-          <View style={styles.changelogCard}>
-            <View style={styles.changelogHeader}>
-              <Text style={styles.changelogTitle}>WHAT’S NEW IN THIS VERSION</Text>
-              <Text style={styles.changelogSub}>Recent improvements & features</Text>
-            </View>
+          <Text style={styles.subtitle}>
+            {isUpToDate
+              ? 'Ludo Vexa is running the latest version.'
+              : isDownloaded
+                ? 'Restart the app to apply the new update.'
+                : isDownloading
+                  ? 'Downloading in the background. You can keep playing.'
+                  : 'A newer version is available on Google Play.'}
+          </Text>
 
-            <ScrollView
-              style={styles.changelogScroll}
-              showsVerticalScrollIndicator={false}
-              nestedScrollEnabled
-            >
-              {RECENT_CHANGELOG.map((item, index) => (
-                <View key={index} style={styles.changelogItem}>
-                  <View style={styles.changelogIconBox}>
-                    <Text style={styles.itemIcon}>{item.icon}</Text>
-                  </View>
-                  <View style={styles.itemContent}>
-                    <View style={styles.itemHeaderRow}>
-                      <Text style={styles.itemTitle}>{item.title}</Text>
-                      <View style={styles.itemTag}>
-                        <Text style={styles.itemTagText}>{item.tag}</Text>
-                      </View>
-                    </View>
-                    <Text style={styles.itemDesc}>{item.description}</Text>
-                  </View>
-                </View>
+          {/* Simple Release Notes (Only when update is available or manually checked) */}
+          {(modalState === 'available' || isUpToDate) && (
+            <View style={styles.notesBlock}>
+              <Text style={styles.notesHeading}>What’s new</Text>
+              {RECENT_CHANGELOG.map((item, idx) => (
+                <Text key={idx} style={styles.noteLine}>
+                  •  {item.title}
+                </Text>
               ))}
-            </ScrollView>
-          </View>
+            </View>
+          )}
 
-          {/* Download Progress Bar (When Downloading) */}
+          {/* Progress Bar when Downloading */}
           {isDownloading && (
-            <View style={styles.progressContainer}>
+            <View style={styles.progressWrap}>
               <View style={styles.progressTrack}>
-                <View style={[styles.progressBar, { width: `${downloadProgress}%` }]} />
+                <View style={[styles.progressFill, { width: `${downloadProgress}%` }]} />
               </View>
-              <Text style={styles.progressText}>
-                {downloadDetails || `${downloadProgress}% Completed`}
+              <Text style={styles.progressLabel}>
+                {downloadDetails || `${downloadProgress}%`}
               </Text>
             </View>
           )}
 
-          {/* Action Buttons */}
+          {/* Bottom Actions */}
           {isUpToDate ? (
-            <View style={styles.actionsContainer}>
+            <View style={styles.actions}>
               <TouchableOpacity
                 style={styles.primaryBtn}
                 onPress={handleClose}
                 activeOpacity={0.85}
               >
-                <Text style={styles.primaryBtnText}>Great, Keep Playing!</Text>
+                <Text style={styles.primaryBtnText}>OK</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={styles.secondaryBtn}
+                style={styles.ghostBtn}
                 onPress={openPlayStore}
-                activeOpacity={0.8}
+                activeOpacity={0.7}
               >
-                <Text style={styles.secondaryBtnText}>View Google Play Store Page</Text>
+                <Text style={styles.ghostBtnText}>View on Google Play</Text>
               </TouchableOpacity>
             </View>
           ) : isDownloaded ? (
-            <View style={styles.actionsContainer}>
+            <View style={styles.actions}>
               <TouchableOpacity
-                style={styles.primaryBtn}
+                style={[styles.primaryBtn, { backgroundColor: '#10B981' }]}
                 onPress={handleInstallNow}
                 activeOpacity={0.85}
               >
-                <Text style={styles.primaryBtnText}>Restart & Install Now</Text>
+                <Text style={styles.primaryBtnText}>Restart & Install</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.laterBtn} onPress={handleClose} activeOpacity={0.7}>
-                <Text style={styles.laterText}>Install Later</Text>
+              <TouchableOpacity
+                style={styles.ghostBtn}
+                onPress={handleClose}
+                activeOpacity={0.7}
+              >
+                <Text style={styles.ghostBtnText}>Later</Text>
               </TouchableOpacity>
             </View>
           ) : isDownloading ? (
-            <View style={styles.actionsContainer}>
+            <View style={styles.actions}>
               <TouchableOpacity
-                style={[styles.primaryBtn, { backgroundColor: '#334155' }]}
+                style={[styles.primaryBtn, { backgroundColor: '#1E293B' }]}
                 onPress={handleClose}
                 activeOpacity={0.85}
               >
-                <Text style={styles.primaryBtnText}>Continue Playing in Background</Text>
+                <Text style={styles.primaryBtnText}>Hide</Text>
               </TouchableOpacity>
             </View>
           ) : (
-            <View style={styles.actionsContainer}>
+            <View style={styles.actions}>
               <TouchableOpacity
                 style={[styles.primaryBtn, isUpdating && { opacity: 0.7 }]}
                 onPress={handleStartUpdate}
@@ -408,295 +331,145 @@ export default function AppUpdateModal({ autoCheck = true }: AppUpdateModalProps
                 activeOpacity={0.85}
               >
                 <Text style={styles.primaryBtnText}>
-                  {isUpdating ? 'Starting Download...' : 'Update Now (Google Play)'}
+                  {isUpdating ? 'Starting...' : 'Update Now'}
                 </Text>
               </TouchableOpacity>
-
               <TouchableOpacity
-                style={styles.secondaryBtn}
-                onPress={openPlayStore}
-                activeOpacity={0.8}
+                style={styles.ghostBtn}
+                onPress={handleClose}
+                activeOpacity={0.7}
               >
-                <Text style={styles.secondaryBtnText}>Open in Google Play Store</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity style={styles.laterBtn} onPress={handleClose} activeOpacity={0.7}>
-                <Text style={styles.laterText}>Maybe Later</Text>
+                <Text style={styles.ghostBtnText}>Not now</Text>
               </TouchableOpacity>
             </View>
           )}
-        </View>
+        </SafeAreaView>
       </View>
     </Modal>
   );
 }
 
-const ACCENT_COLOR = '#10B981'; // Emerald Green
-const BG_CARD = '#0B132B'; // Deep space modern slate
-
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(5, 11, 24, 0.86)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
+    backgroundColor: 'rgba(0, 0, 0, 0.65)',
+    justifyContent: 'flex-end',
   },
-  card: {
-    width: '100%',
-    maxWidth: 390,
-    maxHeight: '90%',
-    backgroundColor: BG_CARD,
-    borderRadius: 24,
-    padding: 20,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.5,
-    shadowRadius: 20,
-    elevation: 12,
+  backdropTap: {
+    flex: 1,
   },
-  closeBtn: {
-    position: 'absolute',
-    top: 14,
-    right: 14,
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    zIndex: 2,
+  sheet: {
+    backgroundColor: '#111827',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingHorizontal: 22,
+    paddingTop: 10,
+    paddingBottom: 16,
+    borderTopWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
   },
-  closeText: {
-    fontSize: 15,
-    color: '#94A3B8',
+  handleBar: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    alignSelf: 'center',
+    marginBottom: 18,
+  },
+  appRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: 16,
+  },
+  appLogo: {
+    width: 44,
+    height: 44,
+    borderRadius: 11,
+  },
+  appInfo: {
+    flex: 1,
+  },
+  appName: {
+    color: '#F9FAFB',
+    fontSize: 16,
     fontWeight: '700',
   },
-  iconWrap: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: 'rgba(16, 185, 129, 0.15)',
-    borderWidth: 2,
-    borderColor: 'rgba(16, 185, 129, 0.35)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginTop: 4,
-    marginBottom: 12,
-  },
-  iconWrapSuccess: {
-    backgroundColor: 'rgba(56, 189, 248, 0.15)',
-    borderColor: 'rgba(56, 189, 248, 0.35)',
-  },
-  iconEmoji: {
-    fontSize: 32,
+  versionText: {
+    color: '#9CA3AF',
+    fontSize: 12.5,
+    marginTop: 1,
   },
   title: {
-    fontSize: 19,
-    fontWeight: '800',
     color: '#FFFFFF',
-    marginBottom: 8,
-    textAlign: 'center',
-    letterSpacing: 0.3,
-  },
-  versionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    marginBottom: 10,
-  },
-  currentVersionBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
-  },
-  statusBadge: {
-    backgroundColor: 'rgba(16, 185, 129, 0.18)',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: 'rgba(16, 185, 129, 0.35)',
-  },
-  statusBadgeText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#34D399',
-  },
-  versionLabel: {
-    fontSize: 12,
-    color: '#94A3B8',
-  },
-  versionValue: {
-    fontSize: 12,
+    fontSize: 20,
     fontWeight: '700',
-    color: '#F8FAFC',
+    marginBottom: 4,
   },
-  description: {
-    fontSize: 13,
-    color: '#94A3B8',
-    textAlign: 'center',
-    lineHeight: 18,
-    marginBottom: 14,
-    paddingHorizontal: 4,
-  },
-  changelogCard: {
-    width: '100%',
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.07)',
-    padding: 12,
+  subtitle: {
+    color: '#9CA3AF',
+    fontSize: 14,
+    lineHeight: 20,
     marginBottom: 16,
   },
-  changelogHeader: {
-    marginBottom: 10,
-    paddingBottom: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.06)',
-  },
-  changelogTitle: {
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 0.8,
-    color: '#38BDF8',
-  },
-  changelogSub: {
-    fontSize: 11,
-    color: '#64748B',
-    marginTop: 2,
-  },
-  changelogScroll: {
-    maxHeight: 180,
-  },
-  changelogItem: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-    marginBottom: 10,
-  },
-  changelogIconBox: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 2,
-  },
-  itemIcon: {
-    fontSize: 14,
-  },
-  itemContent: {
-    flex: 1,
-  },
-  itemHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+  notesBlock: {
+    marginBottom: 20,
     gap: 6,
+  },
+  notesHeading: {
+    color: '#D1D5DB',
+    fontSize: 13,
+    fontWeight: '600',
     marginBottom: 2,
   },
-  itemTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#F1F5F9',
-    flex: 1,
+  noteLine: {
+    color: '#9CA3AF',
+    fontSize: 13.5,
+    lineHeight: 19,
   },
-  itemTag: {
-    backgroundColor: 'rgba(56, 189, 248, 0.15)',
-    paddingHorizontal: 6,
-    paddingVertical: 1.5,
-    borderRadius: 6,
-  },
-  itemTagText: {
-    fontSize: 9.5,
-    fontWeight: '700',
-    color: '#38BDF8',
-  },
-  itemDesc: {
-    fontSize: 11.5,
-    color: '#94A3B8',
-    lineHeight: 16,
-  },
-  progressContainer: {
-    width: '100%',
-    marginBottom: 16,
-    alignItems: 'center',
+  progressWrap: {
+    marginBottom: 20,
   },
   progressTrack: {
-    width: '100%',
-    height: 8,
+    height: 6,
+    borderRadius: 3,
     backgroundColor: 'rgba(255, 255, 255, 0.1)',
-    borderRadius: 4,
     overflow: 'hidden',
     marginBottom: 6,
   },
-  progressBar: {
+  progressFill: {
     height: '100%',
-    backgroundColor: ACCENT_COLOR,
-    borderRadius: 4,
+    borderRadius: 3,
+    backgroundColor: '#10B981',
   },
-  progressText: {
+  progressLabel: {
+    color: '#9CA3AF',
     fontSize: 12,
-    color: '#6EE7B7',
-    fontWeight: '600',
+    textAlign: 'right',
   },
-  actionsContainer: {
-    width: '100%',
-    alignItems: 'center',
+  actions: {
     gap: 8,
   },
   primaryBtn: {
-    backgroundColor: '#0284C7',
-    width: '100%',
-    paddingVertical: 13,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#0284C7',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  primaryBtnText: {
-    color: '#FFFFFF',
-    fontSize: 14.5,
-    fontWeight: '800',
-    letterSpacing: 0.3,
-  },
-  secondaryBtn: {
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    width: '100%',
-    paddingVertical: 11,
+    backgroundColor: '#2563EB',
+    paddingVertical: 14,
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
   },
-  secondaryBtnText: {
-    color: '#CBD5E1',
-    fontSize: 13,
-    fontWeight: '600',
+  primaryBtnText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '700',
   },
-  laterBtn: {
-    paddingVertical: 6,
-    paddingHorizontal: 16,
+  ghostBtn: {
+    paddingVertical: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  laterText: {
-    fontSize: 13,
-    color: '#64748B',
+  ghostBtnText: {
+    color: '#9CA3AF',
+    fontSize: 14,
     fontWeight: '600',
   },
 });

@@ -438,6 +438,14 @@ export const LUDO_THEMES_LIST = [
     boardBg: '#04101E',
     dark: true,
   },
+  {
+    id: 'dog_maze',
+    name: 'Dog Rescue Maze',
+    icon: '🐾',
+    colors: ['#10B981', '#F59E0B', '#38BDF8', '#FF3B5C'],
+    boardBg: '#232A4A',
+    dark: true,
+  },
 ];
 
 export const THEMES = {

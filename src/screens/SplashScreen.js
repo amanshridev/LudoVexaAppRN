@@ -88,22 +88,28 @@ export default function SplashScreen({ onFinish }) {
     );
     spinLoop.start();
 
-    // 4. Snappy 2.2-second smooth loading progress
+    // 4. Snappy 1.2-second smooth loading progress
     animRef.current = Animated.timing(progressAnim, {
       toValue: 1,
-      duration: 2200,
+      duration: 1200,
       easing: Easing.inOut(Easing.quad),
       useNativeDriver: false,
     });
 
     animRef.current.start(() => {
+      setPercent(100);
       finishTimerRef.current = setTimeout(() => {
         handleFinish();
-      }, 250);
+      }, 120);
     });
 
+    let lastPct = -1;
     const listener = progressAnim.addListener(({ value }) => {
-      setPercent(Math.floor(value * 100));
+      const nextPct = Math.floor(value * 20) * 5;
+      if (nextPct !== lastPct) {
+        lastPct = nextPct;
+        setPercent(nextPct);
+      }
     });
 
     return () => {
@@ -384,7 +390,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   statusText: {
-    color: '#94A3B8',
+    color: '#f9fcffff',
     fontSize: 12.5,
     fontWeight: '700',
     letterSpacing: 0.3,

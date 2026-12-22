@@ -17,6 +17,7 @@ import {
   DiceIcon,
   PawnsGraphic,
   CoinIcon,
+  SpinWheelIcon,
 } from '../components/ui/AppIcons';
 import { useTheme } from '../context/ThemeContext';
 import SoundManager from '../utils/SoundManager';
@@ -96,10 +97,7 @@ export default function WelcomeLoginScreen({
       gameMode: 'classic',
     };
 
-    // Show Interstitial Ad before starting the game
-    AdService.showInterstitialAd(() => {
-      onPlayNow?.(options);
-    });
+    onPlayNow?.(options);
   };
 
   return (
@@ -120,10 +118,10 @@ export default function WelcomeLoginScreen({
           style={[styles.profilePill, { backgroundColor: appTheme.colors.surface }]}
         >
           <View style={styles.avatarCircle}>
-            <Text style={styles.avatarEmoji}>{user?.avatar || '👤'}</Text>
+            <Text style={styles.avatarEmoji}>{user?.avatar || '🦁'}</Text>
           </View>
-          <View>
-            <Text style={[styles.playerName, { color: appTheme.colors.text }]}>
+          <View style={styles.profileTextCol}>
+            <Text style={[styles.playerName, { color: appTheme.colors.text }]} numberOfLines={1}>
               {user?.name || 'Player 1'}
             </Text>
             <View style={styles.coinRow}>
@@ -136,7 +134,7 @@ export default function WelcomeLoginScreen({
         <View style={styles.topRightIcons}>
           {/* Lucky Spin Button */}
           <TouchableOpacity
-            activeOpacity={0.7}
+            activeOpacity={0.75}
             onPress={() => {
               playFeedback();
               // Show Interstitial Ad when opening spin wheel
@@ -144,10 +142,10 @@ export default function WelcomeLoginScreen({
                 setSpinModalVisible(true);
               });
             }}
-            style={[styles.spinButton, { backgroundColor: '#F59E0B20', borderColor: '#F59E0B' }]}
+            style={[styles.spinButton, { backgroundColor: appTheme.colors.surface }]}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
-            <Text style={styles.spinButtonEmoji}>🎡</Text>
+            <SpinWheelIcon size={16} color="#FBBF24" />
             <Text style={styles.spinButtonText}>Spin</Text>
           </TouchableOpacity>
 
@@ -410,18 +408,25 @@ const styles = StyleSheet.create({
   profilePill: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingLeft: 6,
+    paddingRight: 12,
+    paddingVertical: 5,
     borderRadius: 22,
-    gap: 10,
+    gap: 9,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
+    maxWidth: 190,
+  },
+  profileTextCol: {
+    flexShrink: 1,
   },
   avatarCircle: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    backgroundColor: 'rgba(255, 255, 255, 0.09)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.14)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -460,14 +465,12 @@ const styles = StyleSheet.create({
   spinButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     height: 40,
     borderRadius: 12,
-    borderWidth: 1.5,
-    gap: 4,
-  },
-  spinButtonEmoji: {
-    fontSize: 18,
+    borderWidth: 1,
+    borderColor: 'rgba(251, 191, 36, 0.35)',
+    gap: 6,
   },
   spinButtonText: {
     color: '#F59E0B',

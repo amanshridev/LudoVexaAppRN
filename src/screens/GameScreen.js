@@ -8,6 +8,8 @@ import {
   Animated,
   Easing,
   AppState,
+  BackHandler,
+  Vibration,
   Dimensions,
   Alert,
 } from 'react-native';
@@ -37,9 +39,11 @@ import {
   ReplayIcon,
   TrophyIcon,
   BottomNavHomeIcon,
+  SoundOnIcon,
+  SoundOffIcon,
+  PawIcon,
 } from '../components/ui/AppIcons.js';
 import WinnerOverlay, { WinnerErrorBoundary } from '../components/WinnerOverlay.js';
-import { AdService } from '../services';
 
 const ENABLE_HOP_ANIMATION = true;
 const BURST_ANGLES = [0, 0.785, 1.57, 2.356, 3.141, 3.927, 4.712, 5.497];
@@ -77,7 +81,10 @@ export default function GameScreen({
   settings = {},
   isDarkMode = false,
 }) {
-  const { appTheme, ludoThemeId } = useTheme();
+  const { appTheme, ludoThemeId, setLudoTheme, settings: themeSettings } = useTheme();
+  const activeLudoTheme = ludoThemeId || settings?.ludoTheme || settings?.theme || 'classic';
+  const activeCenterMascot = themeSettings?.centerMascot || settings?.centerMascot || 'dog';
+  const isDogMaze = activeLudoTheme === 'dog_maze';
   const [gameState, setGameState] = useState(() => createInitialState(gameOptions));
   const gameStateRef = useRef(gameState);
   gameStateRef.current = gameState;
@@ -92,7 +99,9 @@ export default function GameScreen({
     height: Math.max(INITIAL_BOARD_SIZE + 20, SCREEN_HEIGHT * 0.52),
   }));
 
-  const bgColor = appTheme?.colors?.background || (isDarkMode ? '#050B14' : '#0B1A30');
+  const bgColor = isDogMaze
+    ? '#19203B'
+    : appTheme?.colors?.background || (isDarkMode ? '#050B14' : '#0B1A30');
 
   const boardSize = Math.max(
     0,
@@ -154,6 +163,13 @@ export default function GameScreen({
   // Sound state and SoundManager lifecycle
   const [isMuted, setIsMuted] = useState(settings.sound === false);
 
+  const triggerHaptic = useCallback((duration = 20) => {
+    if (settings?.vibration === false) return;
+    try {
+      Vibration.vibrate(duration);
+    } catch (_) { }
+  }, [settings?.vibration]);
+
   const userColor = gameState.userColor || gameOptions.userColor || 'red';
 
   useEffect(() => {
@@ -212,7 +228,7 @@ export default function GameScreen({
       if (isMountedRef.current) {
         setIsReadyToPlay(true);
       }
-    }, 450);
+    }, 150);
 
     return () => {
       clearTimeout(readyTimer);
@@ -303,8 +319,6 @@ export default function GameScreen({
 
     setMovingToken({ tokenId, color });
 
-    await new Promise((resolve) => setTimeout(resolve, 15));
-
     for (let i = 0; i < cells.length; i++) {
       if (!isMountedRef.current) break;
 
@@ -312,7 +326,6 @@ export default function GameScreen({
       try {
         const stepRate = Math.min(1.5, 1.0 + i * 0.06);
         SoundManager.play('step', { volume: 0.65, rate: stepRate });
-        SoundFX.hop(i);
       } catch (_) { }
 
       const isLast = i === cells.length - 1;
@@ -327,20 +340,20 @@ export default function GameScreen({
         Animated.parallel([
           Animated.timing(ghostPos, {
             toValue: targetXY,
-            duration: 115,
+            duration: 76,
             easing: Easing.out(Easing.quad),
             useNativeDriver: true,
           }),
           Animated.sequence([
             Animated.timing(ghostLift, {
               toValue: -cellSize * 0.35,
-              duration: 58,
+              duration: 38,
               easing: Easing.out(Easing.quad),
               useNativeDriver: true,
             }),
             Animated.timing(ghostLift, {
               toValue: 0,
-              duration: 57,
+              duration: 38,
               easing: Easing.in(Easing.quad),
               useNativeDriver: true,
             }),
@@ -348,12 +361,12 @@ export default function GameScreen({
           Animated.sequence([
             Animated.timing(ghostScale, {
               toValue: isLast ? 1.22 : 1.12,
-              duration: 58,
+              duration: 38,
               useNativeDriver: true,
             }),
             Animated.timing(ghostScale, {
               toValue: 1.0,
-              duration: 57,
+              duration: 38,
               useNativeDriver: true,
             }),
           ]),
@@ -392,6 +405,7 @@ export default function GameScreen({
     try {
       SoundManager.play('kill', { volume: 0.95 });
       SoundFX.capture();
+      triggerHaptic(40);
     } catch (_) { }
 
     addTimeout(() => {
@@ -470,7 +484,7 @@ export default function GameScreen({
     });
 
     setCapturedAnimToken(null);
-  }, [cellSize, ghostScale, ringScale, ringOpacity, capturedGhostPos, capturedGhostLift, capturedGhostScale, capturedShake, userColor, addTimeout]);
+  }, [cellSize, ghostScale, ringScale, ringOpacity, capturedGhostPos, capturedGhostLift, capturedGhostScale, capturedShake, userColor, addTimeout, triggerHaptic]);
 
   // Safe Cell Effect
   const runSafeCellEffect = useCallback(async (finalCoord) => {
@@ -548,7 +562,7 @@ export default function GameScreen({
             useNativeDriver: true,
           }),
         ]),
-        Animated.delay(300),
+        Animated.delay(180),
         Animated.parallel([
           Animated.timing(extraTurnAnim, {
             toValue: 0,
@@ -581,6 +595,7 @@ export default function GameScreen({
     try {
       SoundManager.play('tokenFinish', { volume: 0.9 });
       SoundFX.victory();
+      triggerHaptic(35);
     } catch (_) { }
 
     await new Promise((res) => {
@@ -610,7 +625,7 @@ export default function GameScreen({
         res();
       });
     });
-  }, [cellSize, ghostLift, burstProgress]);
+  }, [cellSize, ghostLift, burstProgress, triggerHaptic]);
 
   const getPlayerLabel = useCallback((color) => {
     const isHuman = gameState.playerTypes?.[color] === 'human';
@@ -704,6 +719,7 @@ export default function GameScreen({
       try {
         SoundManager.play('invalid');
         SoundFX.invalid();
+        triggerHaptic(15);
       } catch (_) { }
       return;
     }
@@ -812,9 +828,9 @@ export default function GameScreen({
           } catch (_) { }
 
           recordGameResult({
-            won: finalState.winners[0] === 'red',
-            captures: finalState.stats.red?.captures || 0,
-            homeRuns: finalState.stats.red?.homeCount || 0,
+            won: finalState.winners[0] === userColor,
+            captures: finalState.stats[userColor]?.captures || 0,
+            homeRuns: finalState.stats[userColor]?.homeCount || 0,
           });
 
           if (!hasShownWinnerRef.current) {
@@ -875,6 +891,7 @@ export default function GameScreen({
     userColor,
     getPlayerLabel,
     addTimeout,
+    triggerHaptic,
   ]);
 
   // Handle dice roll
@@ -908,6 +925,9 @@ export default function GameScreen({
       } catch (_) { }
 
       const isSix = rolledVal === 6;
+      if (isSix) {
+        triggerHaptic(20);
+      }
 
       if (nextState.status === 'NO_MOVES') {
         const isBotTurn = nextState.playerTypes
@@ -917,7 +937,7 @@ export default function GameScreen({
         setRollNotice(
           isBotTurn
             ? `${getPlayerLabel(nextState.currentTurn)} rolled ${rolledVal}`
-            : `Rolled ${rolledVal} — No moves! Passing turn...`
+            : `Rolled ${rolledVal} • No moves`
         );
         addTimeout(() => {
           if (!isMountedRef.current) return;
@@ -945,23 +965,16 @@ export default function GameScreen({
 
         if (hasOnlyOneChoice) {
           const singleTokenId = nextState.movableTokenIds[0];
-          setRollNotice(`🎲 Rolled ${rolledVal}! Moving token...`);
           isAnimatingRef.current = true;
           addTimeout(() => {
             if (!isMountedRef.current) return;
             isAnimatingRef.current = false;
             handleSelectToken(singleTokenId, nextState);
-          }, 250);
-        } else {
-          if (isSix) {
-            setRollNotice('🎉 Rolled a 6! Tap a token to move!');
-          } else {
-            setRollNotice(`🎲 Rolled ${rolledVal}! Tap a token to move`);
-          }
+          }, 140);
         }
       }
-    }, 340);
-  }, [isRolling, handleSelectToken, addTimeout, getPlayerLabel, userColor]);
+    }, 240);
+  }, [isRolling, handleSelectToken, addTimeout, getPlayerLabel, userColor, triggerHaptic]);
 
   // AI automation loop (Fast 200ms decisions, with entrance transition guard)
   useEffect(() => {
@@ -1081,14 +1094,19 @@ export default function GameScreen({
     );
   }, [onExitHome]);
 
+  useEffect(() => {
+    const backSub = BackHandler.addEventListener('hardwareBackPress', () => {
+      handleBackPress();
+      return true;
+    });
+    return () => backSub.remove();
+  }, [handleBackPress]);
+
   const handleSettingsPress = useCallback(() => {
     try {
       SoundManager.play('buttonTap');
     } catch (_) { }
-    // Show Interstitial Ad first, then navigate to Settings screen
-    AdService.showInterstitialAd(() => {
-      onOpenSettings?.();
-    });
+    onOpenSettings?.();
   }, [onOpenSettings]);
 
   const handleFallbackGameOver = useCallback(() => {
@@ -1125,11 +1143,49 @@ export default function GameScreen({
             <FriendsIcon size={15} color="#38BDF8" />
           )}
           <Text style={styles.matchModeText}>
-            {gameOptions.isVsAi ? 'VS AI' : 'PASS & PLAY'} • {gameState.activePlayers?.length || gameOptions.playerCount || 4} PLAYERS
+            {gameOptions.isVsAi ? 'AI' : 'PASS & PLAY'} • {gameState.activePlayers?.length || gameOptions.playerCount || 4} PLAYERS
           </Text>
         </View>
 
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <TouchableOpacity
+            activeOpacity={0.7}
+            onPress={() => {
+              try {
+                SoundManager.play('buttonTap');
+              } catch (_) { }
+              setLudoTheme?.(isDogMaze ? 'classic' : 'dog_maze');
+            }}
+            style={[
+              styles.circleIconBtn,
+              isDogMaze && {
+                borderColor: '#5CE1E6',
+                borderWidth: 1.5,
+                backgroundColor: 'rgba(92, 225, 230, 0.16)',
+              },
+            ]}
+            hitSlop={ICON_BTN_HIT_SLOP}
+            accessibilityRole="button"
+            accessibilityLabel={isDogMaze ? 'Switch to classic board' : 'Switch to Dog Rescue Maze board'}
+          >
+            <PawIcon size={18} color={isDogMaze ? '#5CE1E6' : '#CBD5E1'} />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            activeOpacity={0.7}
+            onPress={toggleSoundMute}
+            style={styles.circleIconBtn}
+            hitSlop={ICON_BTN_HIT_SLOP}
+            accessibilityRole="button"
+            accessibilityLabel={isMuted ? 'Unmute sound' : 'Mute sound'}
+          >
+            {isMuted ? (
+              <SoundOffIcon size={18} color="#FFFFFF" />
+            ) : (
+              <SoundOnIcon size={18} color="#FFFFFF" />
+            )}
+          </TouchableOpacity>
+
           <TouchableOpacity
             activeOpacity={0.7}
             onPress={handleSettingsPress}
@@ -1196,13 +1252,21 @@ export default function GameScreen({
 
       {/* Center Ludo Board */}
       <View style={styles.boardContainer} onLayout={handleBoardLayout}>
+        {rollNotice && (
+          <View pointerEvents="none" style={styles.floatingRollToast}>
+            <Text style={styles.floatingRollToastText} numberOfLines={1}>
+              {rollNotice}
+            </Text>
+          </View>
+        )}
         <View style={[styles.boardWrapperRelative, { width: boardSize, height: boardSize }]}>
           <LudoBoardExact
             state={displayedState}
             onSelectToken={handleSelectToken}
             boardSize={boardSize}
-            theme={ludoThemeId || settings?.ludoTheme || settings?.theme || 'classic'}
+            theme={activeLudoTheme}
             isAnimating={isAnimatingRef.current || isRolling}
+            centerMascot={activeCenterMascot}
           />
 
           {/* Safe Cell Glow */}
@@ -1515,6 +1579,26 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 0,
+    position: 'relative',
+  },
+  floatingRollToast: {
+    position: 'absolute',
+    top: 4,
+    alignSelf: 'center',
+    backgroundColor: 'rgba(15, 23, 42, 0.92)',
+    borderWidth: 1,
+    borderColor: 'rgba(56, 189, 248, 0.35)',
+    borderRadius: 16,
+    paddingVertical: 5,
+    paddingHorizontal: 14,
+    zIndex: 120,
+    elevation: 8,
+  },
+  floatingRollToastText: {
+    color: '#E2E8F0',
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.3,
   },
   boardWrapperRelative: {
     position: 'relative',
